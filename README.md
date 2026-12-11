@@ -2,29 +2,37 @@
 
 軌道站磁浮服務區的維修遊戲原型：玩家在月台上移動、檢查雙線圈控制箱、排除故障並啟動磁浮平台。
 
-## 如何開啟原型
+## 如何開啟
 
-原型是單一 HTML 檔，不需要安裝或建置：
+### 3D 版本（開發中，目前可玩關卡 1-1）
 
-1. 下載或 clone 此儲存庫。
-2. 用瀏覽器（Chrome、Edge、Firefox 等）直接開啟 `orbital-repair.html`（雙擊即可）。
-
-如果之後加入 `.glb` 模型，瀏覽器會擋下 `file://` 載入，需改用本機伺服器：
+需要先安裝 [Node.js](https://nodejs.org/)（20 版以上）。第一次在專案資料夾執行：
 
 ```bash
-python -m http.server 8000
-# 然後開啟 http://localhost:8000/orbital-repair.html
+npm install
 ```
 
-### 操作
+之後每次開啟：
 
-| 按鍵 | 動作 |
+```bash
+npm run dev
+```
+
+再用瀏覽器打開終端機顯示的網址（通常是 http://localhost:5173/）。
+
+| 指令 | 用途 |
 | --- | --- |
-| WASD／方向鍵 | 移動 |
-| E | 互動 |
-| 1／2 | 切換畫面 |
+| `npm run dev` | 開發伺服器，改程式會自動重新整理 |
+| `npm test` | 執行遊戲規則測試（對照企劃的驗收場景） |
+| `npm run build` | 打包到 `dist/`，可放到任何靜態網站 |
 
-手機或觸控裝置可用畫面上的方向鍵與動作按鈕。
+**操作：**WASD／方向鍵移動，E 互動，Esc 離開維修。維修時可拖曳旋轉、用滾輪縮放，數字鍵 1–4 對應右側按鈕。
+
+**模型：**遊戲會讀取 `assets/models/` 裡的 `.glb`。還沒交付或缺少規格要求的節點時，會自動改用同名節點的方塊占位模型，並在瀏覽器主控台說明原因。
+
+### 原始原型
+
+`orbital-repair.html` 是第一版原型，保留作為參考。它是單一 HTML 檔，用瀏覽器直接開啟即可（雙擊）。操作：WASD／方向鍵移動，E 互動，1／2 切換畫面。
 
 ## 目前方向：全 3D
 
@@ -48,10 +56,21 @@ python -m http.server 8000
 ## 目錄結構
 
 ```
-orbital-repair.html     原型（第一版，原樣保存）
+index.html              3D 版本入口
+src/
+  main.js               渲染、鏡頭、輸入、介面
+  state.js              關卡規則與狀態（不依賴畫面，可單獨測試）
+  level.js              控制箱、平台、機器人的演出
+  world.js              月台環境、窗外行星與列車
+  layout.js             空間配置與碰撞
+  models.js             .glb 載入與占位模型
+tests/                  規則測試
 assets/models/          Codex 交付的 .glb 模型
-docs/handoff/
-  README.md             交接流程與慣例
-  specs/                模型規格（Claude → Codex）
-  feedback/             整合回饋（Claude → Codex）
+orbital-repair.html     原型（第一版，原樣保存）
+docs/
+  handoff/
+    README.md           交接流程與慣例
+    world-and-level-plan.md  世界觀與關卡企劃
+    specs/              模型規格（Claude → Codex）
+    feedback/           整合回饋（Claude → Codex）
 ```

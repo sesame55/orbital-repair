@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>軌道維修日誌 · 1-1 雙線圈控制箱</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="七號月台遊戲場景"></canvas>
+    <div id="labels" aria-hidden="true">
+      <span class="label" id="label-box">控制箱</span>
+      <span class="label ok" id="label-exit">對岸艙門</span>
+    </div>
+    <div id="tooltip" hidden></div>
+
+    <header class="top">
+      <div>
+        <div class="eyebrow">汐環 · 七號月台 · 1-1</div>
+        <h1>軌道維修日誌</h1>
+      </div>
+      <div class="top-right">
+        <span id="status" class="chip">平台離線</span>
+        <button id="reset" type="button">重玩</button>
+      </div>
+    </header>
+
+    <section class="objective" role="status">
+      <strong id="objective"></strong>
+      <p id="hint"></p>
+    </section>
+
+    <aside id="repair" hidden aria-labelledby="repair-title">
+      <div class="panel-head">
+        <h2 id="repair-title">雙線圈控制箱</h2>
+        <button id="close" type="button">返回月台 <kbd>Esc</kbd></button>
+      </div>
+      <p class="readout" id="readout" role="status"></p>
+      <div class="actions">
+        <button id="test" type="button"><kbd>1</kbd> 送電測試</button>
+        <button id="swap" type="button"><kbd>2</kbd> 交換左右線圈</button>
+        <button id="replace" type="button" class="primary"><kbd>3</kbd> 更換故障線圈</button>
+        <button id="activate" type="button" class="primary" hidden><kbd>4</kbd> 啟動磁浮平台</button>
+      </div>
+      <p class="spares">備品線圈：<span id="spares"></span></p>
+      <h3>維修紀錄</h3>
+      <ol id="log"></ol>
+      <p class="tip">拖曳旋轉 · 滾輪縮放 · 指向線圈查看</p>
+    </aside>
+
+    <div id="done" hidden>
+      <div class="done-card">
+        <div class="eyebrow">維修紀錄 · 第 1 頁</div>
+        <h2>磁浮線恢復通車</h2>
+        <p>首班補給車正在進站。</p>
+        <button id="again" type="button" class="primary">再玩一次</button>
+      </div>
+    </div>
+
+    <footer class="keys">WASD／方向鍵 移動 · E 互動 · Esc 返回</footer>
+    <div id="loading">載入中…</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

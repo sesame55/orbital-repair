@@ -1,0 +1,209 @@
+// 模型載入：先找 Codex 交付的 .glb，找不到或缺節點時改用同名節點的占位模型。
+// 節點名稱與原點規則見 docs/handoff/specs/。
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+export const MODEL_NODES = {
+  'control-box': ['lid', 'socket-left', 'socket-right', 'coil-left', 'coil-right', 'lamp-left', 'lamp-right'],
+  'lift-platform': ['platform-deck', 'edge-light-front', 'edge-light-back', 'coil-pad-left', 'coil-pad-right'],
+  'robot-y07': [
+    'chassis', 'track-left', 'track-right', 'shell', 'head',
+    'eye-left', 'eye-right', 'arm-left', 'arm-right', 'antenna-lamp',
+  ],
+};
+
+const PLACEHOLDERS = {
+  'control-box': controlBoxPlaceholder,
+  'lift-platform': platformPlaceholder,
+  'robot-y07': robotPlaceholder,
+};
+
+const loader = new GLTFLoader();
+
+/** 回傳 { root, source }；source 是 'glb' 或 'placeholder'。 */
+export async function loadModel(name) {
+  const url = `${import.meta.env.BASE_URL}models/${name}.glb`;
+  try {
+    const gltf = await loader.loadAsync(url);
+    const missing = MODEL_NODES[name].filter((n) => !gltf.scene.getObjectByName(n));
+    if (missing.length) {
+      console.warn(`[模型] ${name}.glb 缺少節點：${missing.join(', ')}，改用占位模型。`);
+    } else {
+      console.info(`[模型] 已載入 ${name}.glb`);
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) o.castShadow = o.receiveShadow = true;
+      });
+      return { root: gltf.scene, source: 'glb', animations: gltf.animations };
+    }
+  } catch {
+    console.info(`[模型] 找不到 ${name}.glb，使用占位模型。`);
+  }
+  return { root: PLACEHOLDERS[name](), source: 'placeholder', animations: [] };
+}
+
+/** 讓節點擁有自己的材質副本，改顏色時不會影響共用同一材質的其他部件。 */
+export function ownMaterials(node) {
+  node.traverse((o) => {
+    if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+  });
+}
+
+/** 對節點底下所有材質設定發光色。 */
+export function setEmissive(node, color, intensity = 1) {
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [o.material].flat()) {
+      if (!m.emissive) continue;
+      m.emissive.set(color);
+      m.emissiveIntensity = intensity;
+    }
+  });
+}
+
+/** 狀態燈：底色壓暗、只靠發光，且不經過色調映射，琥珀和青色才不會被洗成米白。 */
+export function setLight(node, color, intensity = 1) {
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [o.material].flat()) {
+      if (m.toneMapped) {
+        m.toneMapped = false;
+        m.needsUpdate = true;
+      }
+      m.color?.set('#000000');
+      m.emissive?.set(color);
+      if (m.emissive) m.emissiveIntensity = intensity;
+    }
+  });
+}
+
+// ---------- 占位模型 ----------
+
+export const mat = (color, opts = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...opts });
+
+export function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function named(name, ...children) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.add(...children);
+  return g;
+}
+
+const C = {
+  graphite: '#263c4c', teal: '#3b7f88', cream: '#d9d4ba', amber: '#ffb84d',
+  yellow: '#efae48', dark: '#10212e', copper: '#b8733a',
+};
+
+function coilMesh() {
+  // 原點在插入端（後端），沿 +Z 延伸 0.55 m。
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.5, 24).rotateX(Math.PI / 2),
+    mat(C.copper, { metalness: 0.8, roughness: 0.35 }),
+  );
+  body.position.z = 0.28;
+  const capMat = mat('#2a3640', { metalness: 0.5 });
+  const capBack = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 24).rotateX(Math.PI / 2), capMat);
+  capBack.position.z = 0.025;
+  const capFront = capBack.clone();
+  capFront.position.z = 0.53;
+  const handle = box(0.24, 0.05, 0.06, capMat, 0, 0, 0.58);
+  for (const m of [body, capBack, capFront]) m.castShadow = m.receiveShadow = true;
+  g.add(body, capBack, capFront, handle);
+  return g;
+}
+
+export function controlBoxPlaceholder() {
+  const root = new THREE.Group();
+  root.name = 'control-box';
+  const body = mat(C.teal), base = mat(C.graphite), side = mat(C.cream);
+  root.add(
+    box(2.2, 0.2, 1.0, base, 0, 0.1, 0),
+    box(2.2, 0.9, 0.12, body, 0, 0.65, -0.44), // 背板
+    box(0.14, 0.95, 1.0, side, -1.03, 0.675, 0), // 側板
+    box(0.14, 0.95, 1.0, side, 1.03, 0.675, 0),
+    box(0.08, 0.6, 0.45, body, 0, 0.5, -0.17), // 中隔板（只到插槽口，線圈抽出後不會撞到）
+    box(2.2, 0.17, 0.12, body, 0, 1.065, 0.44), // 前飾條，狀態燈在這裡
+  );
+  for (const [sx, name] of [[-0.5, 'left'], [0.5, 'right']]) {
+    const sock = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.3, 0.32, 24, 1, true).rotateX(Math.PI / 2),
+      mat('#1c2a33', { side: THREE.DoubleSide, metalness: 0.5 }),
+    );
+    sock.position.set(0, 0, -0.22);
+    const socket = named(`socket-${name}`, sock);
+    socket.position.set(sx, 0.62, 0);
+    const coil = named(`coil-${name}`, coilMesh());
+    coil.position.set(sx, 0.62, -0.38);
+    const lamp = named(
+      `lamp-${name}`,
+      box(0.36, 0.09, 0.04, mat('#555', { emissive: '#000', roughness: 0.3 })),
+    );
+    lamp.position.set(sx, 1.065, 0.51);
+    root.add(socket, coil, lamp);
+  }
+  // 上蓋：原點在後緣鉸鏈線，往 +Z 延伸。
+  const lid = named('lid', box(2.24, 0.1, 1.04, mat(C.teal), 0, 0.05, 0.52), box(0.5, 0.03, 0.2, mat(C.amber), 0, 0.11, 0.8));
+  lid.position.set(0, 1.15, -0.52);
+  root.add(lid);
+  return root;
+}
+
+export function platformPlaceholder() {
+  const root = new THREE.Group();
+  root.name = 'lift-platform';
+  const deck = named(
+    'platform-deck',
+    box(2.4, 0.2, 1.5, mat(C.teal), 0, -0.1, 0),
+  );
+  for (let i = 0; i < 4; i++) deck.add(box(0.55, 0.02, 1.3, mat('#617585'), -0.9 + i * 0.6, 0.0, 0));
+  const front = named('edge-light-front', box(2.4, 0.06, 0.07, mat(C.amber, { emissive: C.amber })));
+  front.position.set(0, -0.02, 0.73);
+  const back = named('edge-light-back', box(2.4, 0.06, 0.07, mat(C.amber, { emissive: C.amber })));
+  back.position.set(0, -0.02, -0.73);
+  deck.add(front, back);
+  for (const [x, name] of [[-0.8, 'left'], [0.8, 'right']]) {
+    const pad = named(`coil-pad-${name}`, box(0.6, 0.08, 1.1, mat('#1d3340', { emissive: '#000' })));
+    pad.position.set(x, -0.24, 0);
+    deck.add(pad);
+  }
+  root.add(deck);
+  return root;
+}
+
+export function robotPlaceholder() {
+  const root = new THREE.Group();
+  root.name = 'robot-y07';
+  const dark = mat('#172733'), shell = mat(C.yellow, { name: 'shell-mat' });
+  const chassis = named('chassis', box(0.54, 0.28, 0.63, mat('#c98a34'), 0, 0.35, 0));
+  const tl = named('track-left', box(0.2, 0.28, 0.83, dark, 0, 0.14, 0));
+  tl.position.x = -0.31;
+  const tr = named('track-right', box(0.2, 0.28, 0.83, dark, 0, 0.14, 0));
+  tr.position.x = 0.31;
+  const shellNode = named('shell', box(0.62, 0.42, 0.52, shell, 0, 0.82, 0.04));
+  const head = named('head', box(0.5, 0.28, 0.05, mat(C.dark), 0, 0, 0.32));
+  head.position.set(0, 0.86, 0);
+  const eyeL = named('eye-left', box(0.07, 0.12, 0.03, mat('#62f3eb', { emissive: '#62f3eb' })));
+  eyeL.position.set(-0.11, 0.0, 0.35);
+  const eyeR = named('eye-right', box(0.07, 0.12, 0.03, mat('#62f3eb', { emissive: '#62f3eb' })));
+  eyeR.position.set(0.11, 0.0, 0.35);
+  head.add(eyeL, eyeR);
+  const armL = named('arm-left', box(0.14, 0.14, 0.42, mat('#dd9a3d'), 0, 0, 0.18));
+  armL.position.set(-0.38, 0.45, 0.1);
+  const armR = named('arm-right', box(0.14, 0.14, 0.42, mat('#dd9a3d'), 0, 0, 0.18));
+  armR.position.set(0.38, 0.45, 0.1);
+  const antenna = named(
+    'antenna-lamp',
+    box(0.04, 0.14, 0.04, mat(C.graphite), 0, 0.07, 0),
+    box(0.08, 0.05, 0.08, mat(C.amber, { emissive: C.amber }), 0, 0.17, 0),
+  );
+  antenna.position.set(0.2, 1.03, -0.05);
+  root.add(chassis, tl, tr, shellNode, head, armL, armR, antenna);
+  return root;
+}
