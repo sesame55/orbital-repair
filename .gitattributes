@@ -1,0 +1,10 @@
+# 保留原型檔案原樣（BOM 與混合換行），不做換行轉換
+orbital-repair.html -text
+
+# Blender / 3D 資產
+*.glb   binary
+*.gltf  text eol=lf
+*.blend binary
+*.png   binary
+*.jpg   binary
+*.ktx2  binary
