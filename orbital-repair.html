@@ -1,0 +1,280 @@
+﻿<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>軌道維修日誌</title>
+<style>
+:root{color-scheme:dark;--ink:#ecf2f3;--muted:#a8bec8;--line:#304957;--cyan:#75ede7;--amber:#ffb84d;background:#081018;color:var(--ink);font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:1280px;margin:auto;padding:22px clamp(12px,3vw,36px)}header,.bar,.buttons,.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,42px);letter-spacing:.04em}.eyebrow{color:var(--cyan);font-size:.78rem;letter-spacing:.18em}header{margin-bottom:16px}
+button{font:inherit;color:inherit;background:#152631;border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;touch-action:manipulation}button:hover{border-color:var(--cyan)}button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button[aria-pressed=true]{color:#092020;background:var(--cyan);border-color:var(--cyan);font-weight:750}button:disabled{opacity:.46;cursor:default}.primary{background:var(--amber);color:#261800;font-weight:750}
+.stage{position:relative;overflow:hidden;background:#091520;border:1px solid var(--line);border-radius:14px;isolation:isolate}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none}.hud{position:absolute;top:12px;left:12px;padding:8px 12px;background:#091822ed;border:1px solid var(--line);border-radius:8px;color:var(--amber);font-size:.9rem;pointer-events:none}.bar{padding:14px 0;align-items:start}.bar p{color:var(--muted);max-width:65ch}.bar strong{display:block;margin-bottom:4px}.pad{display:grid;grid-template-columns:repeat(3,43px);gap:4px}.pad button{padding:8px 0;user-select:none;touch-action:none}.pad button:first-child{grid-column:2}.pad button:nth-child(2){grid-column:1}.pad button:nth-child(2),.pad button:nth-child(3),.pad button:nth-child(4){grid-row:2}
+dialog{width:min(720px,calc(100vw - 18px));max-height:92vh;overflow:auto;border:1px solid #597986;border-radius:14px;padding:16px;background:#101e28;color:var(--ink);box-shadow:0 20px 90px #0009}dialog::backdrop{background:#03090cb8}dialog canvas{margin-top:12px;border-radius:8px;background:#122630;aspect-ratio:2/1}.repair-actions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.readout{color:var(--cyan);min-height:2.8em}footer{font-size:.9rem;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:600px){main{padding:12px}.stage canvas{aspect-ratio:16/10}.bar{gap:8px}.bar p{font-size:.9rem}}
+</style>
+<main><header><div><div class="eyebrow">軌道站 · 磁浮服務區</div><h1>軌道維修日誌</h1></div><div class="buttons"><button id="iso" aria-pressed="false">2.5D</button><button id="persp" aria-pressed="true">全 3D</button><button id="reset">重玩</button></div></header>
+<div class="stage"><canvas id="scene" width="1120" height="630" aria-label="磁浮月台遊戲場景"></canvas><div class="hud" id="hud">平台離線</div></div>
+<div class="bar"><div role="status"><strong id="objective"></strong><p id="hint"></p></div><div class="buttons"><button id="action" class="primary">檢查控制箱</button><div class="pad" aria-label="方向控制"><button data-key="ArrowUp" aria-label="上">↑</button><button data-key="ArrowLeft" aria-label="左">←</button><button data-key="ArrowDown" aria-label="下">↓</button><button data-key="ArrowRight" aria-label="右">→</button></div></div></div>
+<footer>WASD／方向鍵移動 · E 互動 · 1／2 切換畫面</footer>
+<dialog id="repair"><div class="panel-head"><h2>雙線圈控制箱</h2><div class="buttons"><button id="switchRepair">切換畫面</button><button id="close">返回月台</button></div></div>
+<canvas id="bench" width="960" height="480" aria-label="控制箱維修視圖"></canvas>
+<div class="repair-actions"><button id="swap">交換左右線圈</button><button id="test">送電測試</button><button id="replace" class="primary">更換故障線圈</button><button id="activate" class="primary" hidden>啟動磁浮平台</button></div><p class="readout" id="readout" role="status"></p></dialog></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const scene=$("scene"), bench=$("bench"), repair=$("repair");
+const keys=new Set();
+const state={mode:"3d",x:-4.35,z:1.6,heading:0,coils:[],fault:-1,detected:false,ready:false,powered:false,firstFault:undefined,bridge:0,done:false,yaw:0,pitch:.38,notice:""};
+const cyan="#62f3eb",amber="#ffc166",teal="#397e86",graphite="#263c4c",cream="#c3c1a6";
+const consolePos={x:-3.55,z:-1.15},exitPos={x:4.55,z:-1.65};
+function reset(){
+ Object.assign(state,{x:-4.35,z:1.6,heading:0,coils:["good","bad"],fault:-1,detected:false,ready:false,powered:false,firstFault:undefined,bridge:0,done:false,yaw:0,pitch:.38,notice:""});
+ if(repair.open)repair.close();
+ keys.clear(); update();
+}
+function mode(value){
+ state.mode=value;
+ $("iso").setAttribute("aria-pressed",String(value==="iso"));
+ $("persp").setAttribute("aria-pressed",String(value==="3d"));
+ update();
+}
+function distance(target){return Math.hypot(state.x-target.x,state.z-target.z);}
+function interact(){
+ if(state.done){reset();return;}
+ if(state.powered){
+  if(distance(exitPos)<1.3){state.done=true;state.notice="磁浮線恢復通車。窗外的首班補給車正在進站。";}
+  else state.notice="跨過發光平台，沿右側月台抵達對岸艙門。";
+ }else if(distance(consolePos)<1.9){keys.clear();repair.showModal();}
+ else state.notice="先靠近左側有橘燈的控制箱，再按 E。";
+ update();
+}
+function update(){
+ const near=distance(consolePos)<1.9;
+ $("hud").textContent=state.done?"任務完成":state.powered?"平台上線":"平台離線";
+ $("hud").style.color=state.powered?cyan:amber;
+ $("objective").textContent=state.done?"月台已恢復通車":state.powered?"穿過磁浮平台，到達對岸艙門":near?"檢查雙線圈控制箱":"前往有橘燈的控制箱";
+ $("hint").textContent=state.notice || (state.powered?"平台到位後即可通行。":"觀察左右兩枚線圈，找出平台偏斜的原因。");
+ $("action").textContent=state.done?"再玩一次":state.powered?"檢查對岸艙門":"檢查控制箱";
+ $("swap").disabled=state.powered||state.coils.every(c=>c==="good");
+ $("test").disabled=state.powered;
+ $("replace").disabled=state.fault<0||!state.detected||state.coils[state.fault]!=="bad";
+ $("activate").hidden=!state.ready||state.powered;
+ $("switchRepair").textContent=state.mode==="iso"?"切換至全 3D":"切換至 2.5D";
+ if(!state.notice||!state.powered){
+  $("readout").textContent=state.ready?"左右皆正常。啟動平台後即可返回月台。":state.fault<0?(state.mode==="iso"?"先送電測一次，再交換兩枚線圈重測。":"拖曳模型查看插槽。先測一次，再交換線圈重測。"):
+  state.detected?(state.fault===0?"左側":"右側")+"失效，而且故障跟著線圈移動。可以換上備品。":"測得"+(state.fault===0?"左側":"右側")+"失效。交換後再測一次，確認是插槽或線圈故障。";
+ }
+}
+$("iso").onclick=()=>mode("iso");
+$("persp").onclick=()=>mode("3d");
+$("switchRepair").onclick=()=>mode(state.mode==="iso"?"3d":"iso");
+$("reset").onclick=reset;
+$("action").onclick=interact;
+$("close").onclick=()=>repair.close();
+$("swap").onclick=()=>{state.coils.reverse();state.fault=-1;state.ready=false;update();};
+$("test").onclick=()=>{
+ state.fault=state.coils.indexOf("bad");
+ if(state.fault<0){state.ready=true;}
+ else {if(state.firstFault!==undefined&&state.firstFault!==state.fault)state.detected=true;state.firstFault=state.fault;}
+ update();
+};
+$("replace").onclick=()=>{state.coils[state.fault]="good";state.fault=-1;update();$("readout").textContent="替換完成。請再次送電，確認兩側都正常。";};
+$("activate").onclick=()=>{state.powered=true;state.notice="磁浮平台正在升至月台高度。";repair.close();update();};
+
+repair.addEventListener("close",()=>keys.clear());
+window.addEventListener("keydown",e=>{
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(["ArrowUp","ArrowLeft","ArrowDown","ArrowRight","w","a","s","d"].includes(k)&&!repair.open){e.preventDefault();keys.add(k);}
+ if(e.repeat)return;
+ if(k==="1")mode("iso");if(k==="2")mode("3d");if(k==="e"&&!repair.open)interact();
+});
+window.addEventListener("keyup",e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));
+window.addEventListener("blur",()=>keys.clear());
+document.querySelectorAll("[data-key]").forEach(button=>{
+ button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(button.dataset.key);};
+ const release=()=>keys.delete(button.dataset.key);
+ button.onpointerup=release;button.onpointercancel=release;button.onlostpointercapture=release;
+ button.onclick=e=>{if(e.detail===0){keys.add(button.dataset.key);setTimeout(release,150);}};
+});
+let drag=null;
+bench.onpointerdown=e=>{if(state.mode!=="3d")return;bench.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];};
+bench.onpointermove=e=>{
+ if(!drag||state.mode!=="3d")return;
+ state.yaw+=(e.clientX-drag[0])*.012;
+ state.pitch=Math.max(.08,Math.min(1.1,state.pitch+(e.clientY-drag[1])*.008));
+ drag=[e.clientX,e.clientY];
+};
+bench.onpointerup=bench.onpointercancel=bench.onlostpointercapture=()=>{drag=null;};
+function shade(hex,f){
+ const n=parseInt(hex.slice(1),16);
+ return "rgb("+[n>>16,(n>>8)&255,n&255].map(c=>Math.min(255,Math.round(c*f))).join(",")+")";
+}
+function camera(width,height,settings){
+ const {yaw,pitch,perspective,scale,centerY,lookY=0,dist=16}=settings;
+ const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ return ([x,y,z])=>{
+  const horizontal=x*cs-z*sn;
+  const near=x*sn+z*cs;
+  const vertical=(y-lookY)*cp-near*sp;
+  const depth=near*cp+(y-lookY)*sp;
+  const factor=perspective?dist/(dist-depth):1;
+  return [width/2+horizontal*scale*factor,height*centerY-vertical*scale*factor,depth];
+ };
+}
+function renderer(canvas,project){
+ const ctx=canvas.getContext("2d"),faces=[],labels=[];
+ function polygon(points,color,stroke){
+  const p=points.map(project);
+  const area=(p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0]);
+  if(area>=0)return;
+  faces.push({p,color,stroke,depth:p.reduce((s,v)=>s+v[2],0)/p.length});
+ }
+ function box(x,y,z,w,h,d,color,heading=0){
+  const co=Math.cos(heading),si=Math.sin(heading);
+  const pts=[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]].map(([a,b,c])=>[x+a*co+c*si,y+b,z-a*si+c*co]);
+  [[0,1,2,3,.47],[7,6,5,4,1.15],[0,4,5,1,.78],[1,5,6,2,.62],[2,6,7,3,.92],[3,7,4,0,.73]].forEach(([a,b,c,d,f])=>polygon([pts[a],pts[b],pts[c],pts[d]],shade(color,f),"#132633"));
+ }
+ function coil(x,y,z,r,len,color){
+  function ring(end){return Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return [x+Math.cos(a)*r,y+Math.sin(a)*r,z+end];});}
+  const a=ring(0),b=ring(len);
+  polygon([...a].reverse(),shade(color,.65),"#1d2c34");
+  polygon(b,shade(color,1.15),"#1d2c34");
+  for(let i=0;i<12;i++){const j=(i+1)%12;polygon([a[i],a[j],b[j],b[i]],shade(color,.64+.40*Math.sin(i*Math.PI/12)),"#1d2c34");}
+ }
+ function draw(){
+  faces.sort((a,b)=>a.depth-b.depth);
+  ctx.lineWidth=1;
+  for(const {p,color,stroke} of faces){
+   ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+   ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=stroke;ctx.stroke();
+  }
+  ctx.font="bold 19px system-ui";ctx.textAlign="center";
+  for(const item of labels){const [x,y]=project(item.at);ctx.fillStyle="#081820";ctx.fillRect(x-51,y-16,102,25);ctx.fillStyle=item.color;ctx.fillText(item.text,x,y+3);}
+ }
+ return {ctx,box,coil,draw,labels};
+}
+function sky(ctx,w,h){
+ const g=ctx.createLinearGradient(0,0,0,h);
+ g.addColorStop(0,"#081522");g.addColorStop(1,"#142a36");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ for(let i=0;i<90;i++){ctx.fillStyle=i%5===0?"#bedce6":"#4a6e83";ctx.fillRect((i*233+29)%w,(i*107+17)%(h*.77),i%5===0?2:1,1);}
+ const planet=ctx.createRadialGradient(w*.15,h*.53,30,w*.12,h*.67,h*.49);
+ planet.addColorStop(0,"#88eee9");planet.addColorStop(.50,"#286fa0");planet.addColorStop(1,"#101e43");
+ ctx.beginPath();ctx.arc(w*.10,h*.72,h*.43,0,Math.PI*2);ctx.fillStyle=planet;ctx.fill();
+ ctx.strokeStyle="#69cde399";ctx.lineWidth=4;ctx.stroke();
+}
+function machine(r,x,z,benchMode=false){
+ const {box,coil}=r;
+ box(x,0,z,2.24,.19,1.02,graphite);
+ box(x,.19,z,2.17,.98,.43,teal);
+ for(const side of [-1,1]){
+  box(x+1.01*side,.17,z+.28,.27,1.03,.65,cream);
+  const i=side<0?0:1,working=state.coils[i]==="good";
+  const depth=benchMode&&state.fault===i?.52:.25;
+  coil(x+side*.50,.69,z-.04,.25,depth+.32,working?cyan:amber);
+  for(let k=0;k<3;k++)coil(x+side*.50,.69,z+depth-k*.108,.279,.046,working?"#478c96":"#8e5428");
+  box(x+side*.50,1.20,z+.12,.36,.11,.21,state.powered||state.ready?cyan:working?"#669bad":"#d58a40");
+ }
+ box(x,1.12,z,2.27,.15,.94,teal);
+ box(x,.23,z+.51,1.92,.12,.13,cream);
+}
+function robot(r){
+ const {box}=r,{x,z,heading}=state;
+ const dx=Math.sin(heading),dz=Math.cos(heading),sx=Math.cos(heading),sz=-Math.sin(heading);
+ const part=(a,b,c,w,h,d,color)=>box(x+a*sx+c*dx,b,z+a*sz+c*dz,w,h,d,color,heading);
+ for(const side of [-1,1]){
+  part(.31*side,.03,0,.23,.27,.83,"#172733");
+  for(let i=0;i<6;i++)part(.31*side,.28,-.35+i*.14,.24,.032,.060,"#516776");
+ }
+ part(0,.21,0,.54,.28,.63,"#c98a34");part(0,.49,.03,.32,.14,.31,graphite);
+ part(0,.61,.07,.63,.43,.53,"#efae48");
+ part(0,.69,.344,.51,.28,.045,"#10212e");
+ for(const side of [-1,1]){part(side*.113,.765,.371,.072,.122,.028,cyan);part(side*.38,.32,.14,.15,.15,.38,"#dd9a3d");part(side*.38,.32,.36,.13,.11,.12,"#a9a992");}
+ part(.20,1.04,-.05,.045,.14,.045,graphite);part(.20,1.17,-.05,.082,.054,.08,amber);
+}
+function world(){
+ const iso=state.mode==="iso";
+ const r=renderer(scene,camera(scene.width,scene.height,{yaw:iso?.67:.40,pitch:iso?.60:.40,perspective:!iso,scale:iso?68:69,centerY:iso?.63:.66,lookY:.25,dist:19}));
+ const {ctx,box}=r;sky(ctx,scene.width,scene.height);
+ for(const side of [-1,1]){
+  box(side*3.45,-.56,0,4.5,.50,6.1,graphite);
+  for(let x=0;x<6;x++)for(let z=0;z<8;z++){
+   box(side*(1.22+.37+x*.74),-.070,-2.63+z*.75,.713,.068,.725,(x+z)%4===0?"#637683":"#546a79");
+  }
+  box(side*3.43,0,-3.02,4.42,.20,.14,teal);
+  for(let x=0;x<5;x++)box(side*(1.45+x*.95),0,-2.99,.075,.48,.085,amber);
+  box(side*3.40,.47,-2.99,4.0,.07,.075,amber);
+ }
+ box(0,-.69,0,2.45,.15,6.05,"#10222f");
+ for(let i=0;i<6;i++)box(0,-.51,-2.62+i*1.04,.09,.025,.72,"#2b7f90");
+ for(const side of [-1,1]){
+  box(side*1.18,-.36,0,.06,.12,5.98,teal);
+  for(let i=0;i<6;i++)box(side*1.21,.002,-2.40+i*.98,.12,.022,.31,"#d89d47");
+ }
+ for(const x of [-5.53,-1.43,2.05,5.53]){
+  box(x,0,-3.10,.24,2.66,.28,cream);
+  box(x,.66,-2.93,.12,.33,.06,amber);
+ }
+ box(0,2.50,-3.1,11.34,.28,.28,graphite);
+ for(const x of [-3.46,0,3.48])box(x,2.38,-2.93,1.20,.10,.10,amber);
+ box(4.53,0,-2.87,1.70,2.44,.25,cream);
+ box(4.53,.08,-2.67,1.40,2.04,.18,graphite);
+ box(4.53,.13,-2.55,.055,1.93,.046,"#476576");
+ box(4.53,2.17,-2.68,.70,.115,.12,state.powered?cyan:amber);
+ for(let i=0;i<4;i++){
+  box(-5.14,.005,2.63-i*.17,.91,.016,.075,amber);
+  box(4.53,.005,-2.48+i*.17,1.18,.016,.075,state.powered?cyan:"#657985");
+ }
+ machine(r,consolePos.x,consolePos.z);
+ const py=-.67+state.bridge*.51;
+ box(0,py,0,2.46,.16,1.55,teal);
+ for(let i=0;i<4;i++)box(-.91+i*.61,py+.16,0,.575,.033,1.30,"#617585");
+ for(const side of [-1,1])box(0,py+.16,side*.75,2.46,.065,.068,state.powered?cyan:amber);
+ robot(r);
+ if(!state.powered)r.labels.push({at:[consolePos.x,1.53,consolePos.z+.3],text:"控制箱",color:amber});
+ else r.labels.push({at:[4.53,2.48,-2.52],text:"對岸艙門",color:cyan});
+ if(state.done){
+  const tx=2.3+Math.sin(performance.now()/1500)*1.8;
+  box(tx,.93,-4.7,2.7,.66,.49,cream);
+  for(let i=0;i<4;i++)box(tx-.86+i*.57,1.22,-4.42,.42,.20,.045,cyan);
+ }
+ r.draw();
+}
+function workbench(){
+ const iso=state.mode==="iso";
+ const r=renderer(bench,camera(bench.width,bench.height,{yaw:iso?.36:state.yaw+.20,pitch:iso?.39:state.pitch,perspective:!iso,scale:iso?233:235,centerY:.83,lookY:0,dist:6}));
+ const {ctx}=r;ctx.fillStyle="#10232f";ctx.fillRect(0,0,bench.width,bench.height);
+ if(iso){
+  ctx.strokeStyle="#1e4350";ctx.beginPath();
+  for(let x=0;x<bench.width;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,bench.height);}
+  for(let y=0;y<bench.height;y+=32){ctx.moveTo(0,y);ctx.lineTo(bench.width,y);}
+  ctx.stroke();
+ }
+ machine(r,0,0,true);r.draw();
+ ctx.textAlign="left";ctx.font="bold 23px system-ui";ctx.fillStyle=cyan;
+ ctx.fillText(iso?"2.5D · 固定拆裝圖":"3D · 拖曳旋轉",22,34);
+}
+function walkable(x,z){
+ if(x< -5.28||x>5.28||z< -2.58||z>2.70)return false;
+ if(Math.abs(x)<1.40&&(Math.abs(z)>.56||state.bridge<.98))return false;
+ return !(Math.abs(x-consolePos.x)<1.26&&Math.abs(z-consolePos.z)<.69);
+}
+let last=performance.now();
+function frame(now){
+ const dt=Math.min(.035,(now-last)/1000);last=now;
+ if(state.powered&&state.bridge<1){state.bridge=Math.min(1,state.bridge+dt*.8);if(state.bridge===1){state.notice="平台已到位。抵達對岸後按 E。";update();}}
+ if(!repair.open&&!state.done){
+  const down=(a,b)=>keys.has(a)||keys.has(b);
+  const x=Number(down("ArrowRight","d"))-Number(down("ArrowLeft","a"));
+  const z=Number(down("ArrowDown","s"))-Number(down("ArrowUp","w"));
+  if(x||z){
+   const yaw=state.mode==="iso"?.67:.40,step=dt*3.8/Math.hypot(x,z);
+   const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw);
+   if(walkable(state.x+dx*step,state.z))state.x+=dx*step;
+   if(walkable(state.x,state.z+dz*step))state.z+=dz*step;
+   state.heading=Math.atan2(dx,dz);state.notice="";update();
+  }
+ }
+ world();if(repair.open)workbench();
+ requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
+</script></html>
