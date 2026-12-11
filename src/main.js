@@ -68,14 +68,23 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
-// 維修視角：拖曳旋轉、滾輪縮放、指向線圈顯示名稱
+// 拖曳旋轉、滾輪縮放。維修時繞控制箱轉；探索時在預設斜俯視角附近小幅轉動月台。
+// 指向線圈顯示名稱只在維修時。
 const ORBIT_START = { yaw: -0.2, pitch: 0.55, dist: 4.6 };
 const orbit = { ...ORBIT_START };
+// 探索視角：預設約等於原本固定的鏡頭偏移 (2.2, 7.6, 9.8)
+const VIEW_START = { yaw: 0.22, pitch: 0.65, dist: 12.6 };
+const view = { ...VIEW_START };
+const LIMITS = {
+  repair: { yaw: [-1.3, 1.3], pitch: [0.05, 1.25], dist: [2.4, 6] },
+  explore: { yaw: [-0.55, 0.95], pitch: [0.4, 1.05], dist: [9, 15] },
+};
+const activeView = () => (mode === 'repair' ? orbit : view);
 let drag = null;
 const pointer = new THREE.Vector2(9, 9);
 const raycaster = new THREE.Raycaster();
 canvas.addEventListener('pointerdown', (e) => {
-  if (mode !== 'repair') return;
+  if (state.done) return;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, e.clientY];
 });
@@ -84,9 +93,9 @@ canvas.addEventListener('pointermove', (e) => {
   $('tooltip').style.left = `${e.clientX}px`;
   $('tooltip').style.top = `${e.clientY}px`;
   if (!drag) return;
-  orbit.yaw -= (e.clientX - drag[0]) * 0.008;
-  orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - drag[1]) * 0.006, 0.05, 1.25);
-  orbit.yaw = THREE.MathUtils.clamp(orbit.yaw, -1.3, 1.3);
+  const v = activeView(), lim = LIMITS[mode];
+  v.yaw = THREE.MathUtils.clamp(v.yaw - (e.clientX - drag[0]) * 0.008, ...lim.yaw);
+  v.pitch = THREE.MathUtils.clamp(v.pitch + (e.clientY - drag[1]) * 0.006, ...lim.pitch);
   drag = [e.clientX, e.clientY];
 });
 const endDrag = () => (drag = null);
@@ -94,10 +103,13 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('pointerleave', () => pointer.set(9, 9));
 canvas.addEventListener('wheel', (e) => {
-  if (mode !== 'repair') return;
-  orbit.dist = THREE.MathUtils.clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.4, 6);
+  if (state.done) return;
+  const v = activeView();
+  v.dist = THREE.MathUtils.clamp(v.dist * (1 + Math.sign(e.deltaY) * 0.1), ...LIMITS[mode].dist);
   e.preventDefault();
 }, { passive: false });
+// 雙擊回到預設視角
+canvas.addEventListener('dblclick', () => Object.assign(activeView(), mode === 'repair' ? ORBIT_START : VIEW_START));
 
 // ---------- 互動 ----------
 function interact() {
@@ -214,17 +226,17 @@ let viewShift = 0;
 function updateCamera(dt) {
   if (mode === 'repair') {
     wantTarget.set(BOX.x, 0.7, BOX.z);
-    const cp = Math.cos(orbit.pitch);
-    wantPos.set(
-      wantTarget.x + Math.sin(orbit.yaw) * cp * orbit.dist,
-      wantTarget.y + Math.sin(orbit.pitch) * orbit.dist,
-      wantTarget.z + Math.cos(orbit.yaw) * cp * orbit.dist,
-    );
   } else {
-    // 固定斜俯視，輕微跟隨機器人
+    // 斜俯視，輕微跟隨機器人；可在限制範圍內拖曳旋轉
     wantTarget.set(robot.x * 0.3, 0, -0.4 + robot.z * 0.15);
-    wantPos.copy(wantTarget).add(new THREE.Vector3(2.2, 7.6, 9.8));
   }
+  const v = activeView();
+  const cp = Math.cos(v.pitch);
+  wantPos.set(
+    wantTarget.x + Math.sin(v.yaw) * cp * v.dist,
+    wantTarget.y + Math.sin(v.pitch) * v.dist,
+    wantTarget.z + Math.cos(v.yaw) * cp * v.dist,
+  );
   const k = 1 - Math.exp(-dt * 5);
   camPos.lerp(wantPos, k);
   camTarget.lerp(wantTarget, k);
