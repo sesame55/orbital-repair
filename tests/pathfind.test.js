@@ -154,3 +154,13 @@ it('3-3：從起點走得到四根軸、齒輪架七格和控制台，拿著齒�
   assert.ok(findPath(byId.b2, byId.console, L33.walkable));
   for (const s of L33.SPOTS) assert.equal(L33.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('3-4：從起點走得到四個接線盒和燈號盤，各站之間也走得到', async () => {
+  const L34 = await import('../src/levels/3-4/layout.js');
+  reachAll(L34, L34.walkable, L34.START);
+  const byId = Object.fromEntries(L34.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['j1', 'panel'], ['panel', 'j2'], ['j4', 'j1']]) {
+    assert.ok(findPath(byId[a], byId[b], L34.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L34.SPOTS) assert.equal(L34.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});

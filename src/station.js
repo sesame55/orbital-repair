@@ -40,7 +40,7 @@ export const ROOMS = [
   { id: '3-1', level: true, deck: 'outer', col: 0 },
   { id: '3-2', level: true, deck: 'outer', col: 1 },
   { id: '3-3', level: true, deck: 'outer', col: 2 },
-  { id: '3-4', level: true, planned: true, deck: 'outer', col: 3, name: '外壁線束' },
+  { id: '3-4', level: true, deck: 'outer', col: 3 },
 ];
 
 /**

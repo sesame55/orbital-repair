@@ -33,6 +33,7 @@ export const MODEL_NODES = {
   'relay-antenna': ['antenna', 'antenna-yaw', 'antenna-pitch', 'feed-lamp', 'shutter-post', 'shutter-plate', 'antenna-console', 'az-crank', 'el-crank', 'lock-button', 'signal-meter'],
   'airlock-line': ['air-tank', 'pipe-straight', 'pipe-valve', 'valve-handle', 'valve-lamp', 'pipe-flange', 'seal-ring', 'port-lamp', 'airlock-door', 'door-left', 'door-right', 'door-lamp', 'door-panel', 'door-button', 'pressure-gauge'],
   'sun-tracker': ['tracker-gearbox', 'shaft-a1', 'shaft-a2', 'shaft-b1', 'shaft-b2', 'gearbox-lamp', 'gear-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'solar-panel', 'panel-yaw', 'panel-lamp', 'gear-12', 'gear-15', 'gear-20', 'gear-24', 'gear-30', 'gear-36', 'gear-40', 'gear-45', 'gear-48', 'gear-15-worn', 'gear-45-worn'],
+  'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
 };
 
 const PLACEHOLDERS = {
@@ -58,6 +59,7 @@ const PLACEHOLDERS = {
   'relay-antenna': relayAntennaPlaceholder,
   'airlock-line': airlockLinePlaceholder,
   'sun-tracker': sunTrackerPlaceholder,
+  'wall-harness': wallHarnessPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -1035,5 +1037,52 @@ export function sunTrackerPlaceholder() {
   solar.position.x = 8;
 
   root.add(gearbox, rack, solar, ...gears);
+  return root;
+}
+
+export function wallHarnessPlaceholder() {
+  // 根節點（程式各自複製來擺，正面朝 +Z，貼後牆）：
+  // harness-source：配電端子箱，原點在底面中心。harness-cable：線束，原點在左端、高度中心，沿 +X 長 1 m（程式拉長）。
+  // junction-box：接線盒，原點在底面中心；box-lid 鉸鏈在上緣，程式繞 X 往上掀；裡面 connector-a、connector-b 兩個六芯接頭；box-lamp 是正面的燈。
+  // lamp-panel：燈號盤，原點在底面中心；panel-switch 送電開關、panel-lamp 狀態燈。
+  // wall-lamp：牆上的燈號，原點在背面中心；wall-lamp-light 是燈罩（單獨材質）。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+  const rubber = mat('#24272a', { roughness: 0.8 });
+
+  const source = named('harness-source',
+    box(0.7, 1.4, 0.4, trim, 0, 0.7, 0), box(0.6, 0.5, 0.04, body, 0, 1.0, 0.21),
+    box(0.4, 0.06, 0.05, mat(C.yellow), 0, 1.32, 0.22));
+
+  const cableMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 12).rotateZ(Math.PI / 2), rubber);
+  cableMesh.position.x = 0.5;
+  const cable = named('harness-cable', cableMesh);
+  cable.position.x = 2;
+
+  const lid = named('box-lid', box(0.56, 0.5, 0.05, body, 0, -0.25, 0.025));
+  lid.position.set(0, 1.27, 0.2);
+  const bLamp = named('box-lamp', box(0.12, 0.05, 0.02, lampMat()));
+  bLamp.position.set(0, 1.35, 0.23);
+  const connA = named('connector-a', box(0.16, 0.12, 0.1, mat('#d9d4ba'), -0.12, 1.0, 0.1));
+  const connB = named('connector-b', box(0.16, 0.12, 0.1, mat('#d9d4ba'), 0.12, 1.0, 0.1));
+  const jbox = named('junction-box',
+    box(0.6, 0.56, 0.36, trim, 0, 1.0, 0),
+    box(0.1, 0.72, 0.1, steel, 0, 0.36, -0.05),
+    lid, bLamp, connA, connB);
+  jbox.position.x = 4;
+
+  const swNode = named('panel-switch', box(0.14, 0.08, 0.1, lampMat()));
+  swNode.position.set(0, 1.05, 0.22);
+  const pLamp = named('panel-lamp', box(0.5, 0.08, 0.03, lampMat()));
+  pLamp.position.set(0, 1.45, 0.21);
+  const panel = named('lamp-panel', box(0.8, 1.6, 0.4, body, 0, 0.8, 0), box(0.82, 0.08, 0.42, mat(C.yellow), 0, 1.62, 0), swNode, pLamp);
+  panel.position.x = 6;
+
+  const light = named('wall-lamp-light', new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), lampMat()));
+  light.position.z = 0.08;
+  const wallLamp = named('wall-lamp', box(0.26, 0.26, 0.08, trim, 0, 0, 0.04), light);
+  wallLamp.position.x = 8;
+
+  root.add(source, cable, jbox, panel, wallLamp);
   return root;
 }
