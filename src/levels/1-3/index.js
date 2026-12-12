@@ -45,9 +45,9 @@ export default {
       get robot() {
         return level.robot;
       },
-      /** 機器人站的高度：完成演出時跟著平台上升。 */
-      get robotY() {
-        return state.done ? level.liftY : 0;
+      /** 機器人站的高度：站在甲板上要墊高到甲板面，完成演出時跟著平台上升。 */
+      robotY(pos) {
+        return onDeck(pos) ? LIFT.deckTop + level.liftY : 0;
       },
       get pickables() {
         return level.pickables;
@@ -149,7 +149,7 @@ export default {
         const explore = !state.done && !zone(pos) && !state.fixed;
         const inZone = !!zone(pos);
         return [
-          { key: 'lift', text: '升降平台', at: [LIFT.x, 3.9, LIFT.z - 0.4], show: explore },
+          { key: 'lift', text: '升降平台', at: [LIFT.x, 4.6, LIFT.z - 0.4], show: explore },
           { key: 'console', text: '試運轉控制台', at: [CONSOLE.x, 1.4, CONSOLE.z], show: explore && !state.ran },
           { key: 'carts', text: '工作推車／零件推車', cls: 'ok', at: [(WORK_CART.x + PARTS_CART.x) / 2, 1.3, WORK_CART.z], show: explore && state.touched },
           { key: 'deck', text: '站上平台', cls: 'ok', at: [EXIT.x, 1.2, EXIT.z], show: state.fixed && !state.done && !atExit(pos) },

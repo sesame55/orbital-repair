@@ -10,7 +10,9 @@ const CYAN = new THREE.Color('#62f3eb');
 const AMBER = new THREE.Color('#ffb84d');
 const RED = new THREE.Color('#ff5a3c');
 const DIM = new THREE.Color('#3a4a55');
-const CART_DROP = 0.05; // 軸承零件比線圈矮，放在推車托架上時往下一點
+// 軸承零件比線圈矮，放在推車托架上時往下一點。012 v0.1：往下 0.05 時護蓋下緣低於托盤約 0.02，
+// 改成 0.035：護蓋大約貼著托盤，軸承和固定環略微懸空（約 0.03）。
+const CART_DROP = 0.035;
 // 每一層零件的插入端（原點）在座口正面往裡多深：軸承最裡面，固定環在軸承前面，護蓋貼在座口外
 const LAYER_DEPTH = { bearing: -0.3, ring: -0.04, cover: 0 };
 

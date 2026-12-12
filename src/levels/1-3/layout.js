@@ -13,6 +13,7 @@ export const LIFT = {
   seatHalf: 0.27, seatDepth: 0.36, // 軸承座外框半寬、往後的深度
   deck: { x0: -2.3, x1: 2.3, z0: 0.05, z1: 1.95 }, // 相對 (LIFT.x, LIFT.z)
   rise: 3.2, // 完成演出時平台上升的高度
+  deckTop: 0.028, // 甲板面高度：機器人站上去時墊高（011 v0.1 交付紀錄）
 };
 export const COLUMN_POS = Object.fromEntries(['c1', 'c2', 'c3', 'c4'].map((c, i) => [c, { x: LIFT.x + LIFT.columnX[i], z: LIFT.z }]));
 // 試運轉控制台（沿用 006 測試台）

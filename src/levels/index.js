@@ -5,7 +5,7 @@
 //
 // 控制器是 main.js 和關卡之間的介面：
 //   start { x, z, heading }      機器人起點
-//   robotY（可省略）             機器人站的高度，例如被平台載著上升時
+//   robotY(pos)（可省略）        機器人站在 pos 時的高度，例如站在甲板上、被平台載著上升時
 //   state / robot / pickables    目前狀態、機器人 Object3D、可以用滑鼠指的物件
 //   busy / finished              動畫進行中／完成演出結束（顯示完成卡）
 //   reset()                      重新開局（規則與場景都回到初始）

@@ -521,7 +521,7 @@ function updateCamera(dt) {
   const focus = ctl.focus(robot);
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
   // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著往上看
-  wantTarget.set(robot.x * 0.3, (ctl.robotY ?? 0) * 0.6, -0.4 + robot.z * 0.15);
+  wantTarget.set(robot.x * 0.3, (ctl.robotY?.(robot) ?? 0) * 0.6, -0.4 + robot.z * 0.15);
   if (focus) workTarget.set(focus.x, 0.4, focus.z);
   wantTarget.lerp(workTarget, workBlend);
   const dist = view.dist * (1 - 0.45 * workBlend);
@@ -668,7 +668,7 @@ function frame(now) {
   if (ctl && !loading) {
     moveRobot(dt);
     updateAction(dt);
-    ctl.robot.position.set(robot.x, ctl.robotY ?? 0, robot.z);
+    ctl.robot.position.set(robot.x, ctl.robotY?.(robot) ?? 0, robot.z);
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();
     const pose = { x: robot.x, z: robot.z, heading: robot.heading };
