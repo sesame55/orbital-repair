@@ -65,3 +65,18 @@ it('過關進度：存進去讀得回來，壞掉的資料和不存在的關卡�
   assert.deepEqual(loadProgress(storage), ['2-1']);
   assert.deepEqual(loadProgress(null), []);
 });
+
+it('通道照概念圖：下層、外壁往右走，上層往左走；換層是升降平台或爬梯', () => {
+  for (const l of LINKS) {
+    const a = roomById(l.from), b = roomById(l.to);
+    if (a.deck !== b.deck) {
+      assert.ok(['lift', 'ladder'].includes(l.kind), `${l.from} → ${l.to} 換層要用升降平台或爬梯`);
+      assert.equal(a.col, b.col);
+      continue;
+    }
+    assert.equal(l.kind, a.deck === 'outer' ? 'walk' : 'door', `${l.from} → ${l.to}`);
+    assert.equal(b.col - a.col, a.deck === 'upper' ? -1 : 1, `${l.from} → ${l.to} 方向不對`);
+  }
+  assert.equal(LINKS.find((l) => l.to === '1-4').kind, 'lift');
+  assert.equal(LINKS.find((l) => l.to === '3-1').kind, 'ladder');
+});
