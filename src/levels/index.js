@@ -18,7 +18,8 @@
 //   itemSpot(object)             點到的零件放在哪個定點（不是零件 → undefined，拿在手上 → null）
 //   exitTarget                   出口 { object, x, z }：點出口時走到 (x, z) 再呼叫 exit()
 //   actionAt(spotId, key)        在定點按 'e'／'q' 會做什麼 { kind, label, ok }
-//   focus(pos)                   在維修區時鏡頭要拉近的位置 { x, z }，不在就 null
+//   focus(pos)                   在維修區時鏡頭要拉近的位置 { x, z, y?, zoom? }，不在就 null
+//                                y：看的高度（預設 0.4）；zoom：拉近多少，0–1（預設 0.45，越大越近）
 //   begin(action, pose)          站好後開始動作，回傳 { duration, at?, button? }；at 時呼叫 apply(action)
 //   apply(action) / workingText(action)
 //   exitPrompt(pos) / exit()     出口提示與完成

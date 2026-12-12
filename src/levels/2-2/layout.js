@@ -49,6 +49,10 @@ export function nearestSpot(pos) {
 export const ZONES = [{ x: 0.2, z: -0.4, radius: 4.5, focus: { x: 0.2, z: -0.9 } }];
 export const zoneAt = (pos) => ZONES.find((zn) => Math.hypot(pos.x - zn.x, pos.z - zn.z) < zn.radius) ?? null;
 
+// 站在調整螺絲前：鏡頭再拉近到從動輪，看得清楚螺絲頭和從動輪歪斜
+export const SCREW_VIEW = { x: BELT.x + BELT.x1 + 0.2, z: BELT.z, y: 0.75, zoom: 0.68, radius: 0.9 };
+export const atScrews = (pos) => Math.hypot(pos.x - (BELT.x + BELT.frameX1 + 0.7), pos.z - BELT.z) < SCREW_VIEW.radius;
+
 const ROBOT_R = 0.38;
 const FRAME = {
   x: BELT.x + (BELT.frameX0 + BELT.frameX1) / 2, z: BELT.z,

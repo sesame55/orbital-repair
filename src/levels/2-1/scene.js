@@ -16,6 +16,89 @@ const CRATE_TINT = { A: '#9a6b3c', B: '#5f7f3a', C: '#3f6f8a', D: '#8a3f3a' };
 const TILT_TIME = 1.6; // 試升失敗：抬起、傾斜、落回（秒）
 const TILT_ANGLE = 0.07;
 
+/**
+ * 貨箱正面、頂面的標籤貼圖：大字母加上每箱不同的圖案（易碎、此面朝上、條碼、警示斜紋），
+ * 遠看也分得出是哪一箱。圖案只用來辨認，和重量無關。
+ */
+function crateLabel(id, size) {
+  const W = 256, H = size === 'top' ? 256 : 184;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e8e1c6';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2a2a2a';
+  g.lineWidth = 8;
+  g.strokeRect(6, 6, W - 12, H - 12);
+  g.fillStyle = '#1f1f1f';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `bold ${size === 'top' ? 150 : 130}px sans-serif`;
+  const lx = size === 'top' ? W / 2 : 78, ly = size === 'top' ? H / 2 - 18 : H / 2 + 6;
+  g.fillText(id, lx, ly);
+  // 圖案：正面放在字母右邊，頂面放在字母下面
+  const ox = size === 'top' ? W / 2 - 40 : 150, oy = size === 'top' ? H - 62 : H / 2 - 40, s = 80;
+  g.lineWidth = 7;
+  g.strokeStyle = g.fillStyle = '#1f1f1f';
+  if (id === 'A') {
+    // 易碎：酒杯
+    g.beginPath();
+    g.moveTo(ox + 14, oy + 4);
+    g.lineTo(ox + 66, oy + 4);
+    g.quadraticCurveTo(ox + 66, oy + 44, ox + 40, oy + 46);
+    g.quadraticCurveTo(ox + 14, oy + 44, ox + 14, oy + 4);
+    g.moveTo(ox + 40, oy + 46);
+    g.lineTo(ox + 40, oy + 72);
+    g.moveTo(ox + 22, oy + 76);
+    g.lineTo(ox + 58, oy + 76);
+    g.stroke();
+  } else if (id === 'B') {
+    // 此面朝上：兩個箭頭
+    for (const dx of [16, 56]) {
+      g.beginPath();
+      g.moveTo(ox + dx, oy + 78);
+      g.lineTo(ox + dx, oy + 14);
+      g.moveTo(ox + dx - 14, oy + 30);
+      g.lineTo(ox + dx, oy + 8);
+      g.lineTo(ox + dx + 14, oy + 30);
+      g.stroke();
+    }
+    g.fillRect(ox, oy + 78, s - 8, 6);
+  } else if (id === 'C') {
+    // 條碼
+    const bars = [6, 3, 9, 3, 4, 8, 3, 5, 9, 4, 3, 7];
+    let x = ox;
+    bars.forEach((w, i) => {
+      if (i % 2 === 0) g.fillRect(x, oy + 6, w, 70);
+      x += w + 1;
+    });
+  } else {
+    // 警示斜紋（黃黑）
+    g.save();
+    g.beginPath();
+    g.rect(ox, oy + 6, s, 70);
+    g.clip();
+    g.fillStyle = '#efae48';
+    g.fillRect(ox, oy + 6, s, 70);
+    g.fillStyle = '#1f1f1f';
+    for (let k = -2; k < 6; k++) {
+      g.beginPath();
+      g.moveTo(ox + k * 24, oy + 76);
+      g.lineTo(ox + k * 24 + 12, oy + 76);
+      g.lineTo(ox + k * 24 + 82, oy + 6);
+      g.lineTo(ox + k * 24 + 70, oy + 6);
+      g.fill();
+    }
+    g.restore();
+    g.strokeRect(ox, oy + 6, s, 70);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 export function createLevel(scene, assets) {
   const group = new THREE.Group();
   scene.add(group);
@@ -60,6 +143,7 @@ export function createLevel(scene, assets) {
   const items = new THREE.Group();
   group.add(items);
   const objs = {};
+  const labelTextures = [];
   const src = assets['cargo-crates'].root;
   for (const id of [...CRATES, 'W1', 'W2']) {
     const m = src.getObjectByName(id.startsWith('W') ? 'counterweight' : 'cargo-crate').clone(true);
@@ -70,6 +154,23 @@ export function createLevel(scene, assets) {
       // 只把木箱本體染色（第一個網格），框條保持原色
       const body = m.children.find((c) => c.isMesh) ?? null;
       body?.material?.color?.set(CRATE_TINT[id]);
+    }
+    if (CRATE_TINT[id]) {
+      // 正面（+Z，朝玩家）和頂面的標籤：大字母加上每箱不同的圖案
+      const decal = (size, w, h) => {
+        const map = crateLabel(id, size);
+        labelTextures.push(map);
+        return new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshStandardMaterial({ map, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }),
+        );
+      };
+      const front = decal('front', 0.36, 0.26);
+      front.position.set(0, 0, 0.507);
+      const top = decal('top', 0.34, 0.34);
+      top.rotation.x = -Math.PI / 2;
+      top.position.set(0, 0.173, 0.25);
+      m.add(front, top);
     }
     if (id === 'W2') m.add(box(0.45, 0.04, 0.51, mat('#efae48'), 0, -0.04, 0.25)); // 重 2 的配重多一道黃條
     m.userData.itemId = id;
@@ -185,6 +286,7 @@ export function createLevel(scene, assets) {
     },
 
     dispose() {
+      for (const t of labelTextures) t.dispose();
       scene.remove(group);
     },
   };

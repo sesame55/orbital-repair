@@ -108,8 +108,9 @@ export function createLevel(scene, assets) {
   const labelPos = {
     belt: new THREE.Vector3(BELT.x + 0.6, BELT.top + 0.55, BELT.z + 0.2),
     ruler: new THREE.Vector3(BELT.x + BELT.x0 - 0.35, BELT.top + 0.6, BELT.z),
-    F: world(screws.F).add(new THREE.Vector3(0.15, 0.4, 0.1)),
-    B: world(screws.B).add(new THREE.Vector3(0.15, 0.4, -0.1)),
+    // 前後兩支的標籤錯開高度，拉近時才不會疊在一起
+    F: world(screws.F).add(new THREE.Vector3(0.25, 0.3, 0.1)),
+    B: world(screws.B).add(new THREE.Vector3(0.25, 0.62, -0.1)),
   };
 
   // ---- 試運轉控制台（沿用 006） ----

@@ -24,6 +24,12 @@ export function alignText(mm) {
   return `${mm > 0 ? '前側' : '後側'}超前 ${Math.abs(mm)} mm`;
 }
 
+/** 這支螺絲從開始到現在轉了幾圈的文字（推出為正）。 */
+export function turnedText(state, s) {
+  const d = state.screw[s] - state.start[s];
+  return d > 0 ? `已推出 ${d} 圈` : d < 0 ? `已收回 ${-d} 圈` : '還沒轉';
+}
+
 /** 由 random 產生一題：鬆緊不對（差至少 2 圈），兩輪也不平行。 */
 function makePuzzle(random) {
   for (let tries = 0; tries < 500; tries++) {
@@ -39,6 +45,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
   const p = puzzle ?? makePuzzle(random);
   return {
     screw: { F: p.F, B: p.B },
+    start: { F: p.F, B: p.B }, // 開局的位置：畫面只顯示「從開始轉了幾圈」，不透露正確位置
     tension: null, // 張力計讀數（N）；調過螺絲就要重量
     align: null, // 對位尺讀數（mm）；調過螺絲就要重量
     runs: 0,
@@ -68,7 +75,7 @@ export function actionAt(state, spot, key = 'e') {
     const dir = key === 'e' ? 1 : -1;
     const verb = dir > 0 ? '推出' : '收回';
     if (Math.abs(state.screw[s] + dir) > LIMIT) return { kind: 'turn', label: `${SCREW_NAME[s]}已經${dir > 0 ? '推到底' : '收到底'}`, ok: false };
-    return wait('turn', `${verb}${SCREW_NAME[s]}一圈`);
+    return wait('turn', `${verb}${SCREW_NAME[s]}一圈（${turnedText(state, s)}）`);
   }
   if (key !== 'q') return null;
   if (spot === 'belt') return wait('tension', '用張力計量皮帶鬆緊');
@@ -85,7 +92,7 @@ export function turn(state, spot, dir) {
   state.tension = null;
   state.align = null;
   state.touched = true;
-  state.log.push(`${SCREW_NAME[s]}${dir > 0 ? '推出' : '收回'}一圈。`);
+  state.log.push(`${SCREW_NAME[s]}${dir > 0 ? '推出' : '收回'}一圈（從開始算${turnedText(state, s)}）。`);
   return true;
 }
 

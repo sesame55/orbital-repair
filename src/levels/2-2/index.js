@@ -4,7 +4,7 @@ import * as G from './state.js';
 import { createLevel, RUN_TIME } from './scene.js';
 import {
   ROOM, START, BELT, CONSOLE, WINDOW, RAILS, PROPS, GUIDE_CONSOLE,
-  SPOTS, walkable, nearestSpot, zoneAt,
+  SPOTS, walkable, nearestSpot, zoneAt, atScrews, SCREW_VIEW,
 } from './layout.js';
 
 const LIFT = 0.4; // 伸臂抬高（弧度）
@@ -75,7 +75,7 @@ export default {
       },
       actionAt: (spot, key) => G.actionAt(state, spot, key),
       inWork: (pos) => !!zone(pos),
-      focus: (pos) => zone(pos)?.focus ?? null,
+      focus: (pos) => (zone(pos) && atScrews(pos) ? SCREW_VIEW : zone(pos)?.focus ?? null),
 
       begin(a) {
         return { ...TIMED[a.kind] };
@@ -153,8 +153,14 @@ export default {
             show: live && inZone,
             click: { spot: 'ruler', key: 'q' },
           },
-          { key: 'screw-F', text: '前側螺絲', cls: 'small dim', at: at(P.F), show: live && inZone && state.runs > 0 },
-          { key: 'screw-B', text: '後側螺絲', cls: 'small dim', at: at(P.B), show: live && inZone && state.runs > 0 },
+          // 螺絲：顯示從開始轉了幾圈（站在螺絲前時才顯示，免得畫面太擠）
+          ...['F', 'B'].map((s) => ({
+            key: `screw-${s}`,
+            text: `${s === 'F' ? '前側' : '後側'}螺絲 · ${G.turnedText(state, s)}`,
+            cls: `small ${state.screw[s] === state.start[s] ? 'dim' : ''}`,
+            at: at(P[s]),
+            show: live && (atScrews(pos) || (inZone && state.runs > 0)),
+          })),
           { key: 'console', text: '試運轉控制台', at: [CONSOLE.x, 1.4, CONSOLE.z], show: !state.runs && !inZone },
           { key: 'conveyor', text: '輸送帶', at: [BELT.x, 1.6, BELT.z], show: !state.runs && !inZone },
         ];

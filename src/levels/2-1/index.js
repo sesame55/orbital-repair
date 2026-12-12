@@ -147,11 +147,6 @@ export default {
           gauge('R', right, left),
           { key: 'console', text: '試升控制台', at: [CONSOLE.x, 1.4, CONSOLE.z], show: !state.tests && !inZone },
           { key: 'cwcart', text: '配重推車', cls: 'ok', at: [CW_CART.x, 1.3, CW_CART.z], show: state.fails > 0 && !inZone && !state.lifted },
-          // 貨箱上的字母（在平台前面時顯示）
-          ...G.CRATES.map((id) => {
-            const p = level.itemPos(id);
-            return { key: `crate-${id}`, text: id, cls: 'small dim', at: [p.x, p.y + 0.35, p.z + 0.25], show: inZone && state.hand !== id };
-          }),
         ];
       },
 

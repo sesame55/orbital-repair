@@ -104,3 +104,14 @@ it('提示：還沒試運轉先叫玩家試；失敗兩次後直接說各轉幾�
   run(s);
   assert.match(repairHint(s), /前側調整螺絲推出 3 圈.*後側調整螺絲收回 1 圈/);
 });
+
+it('螺絲圈數：只顯示從開始轉了幾圈，不透露正確位置', async () => {
+  const { turnedText } = await import('../src/levels/2-2/state.js');
+  const s = fresh(); // 前 -3、後 +1
+  assert.equal(turnedText(s, 'F'), '還沒轉');
+  turns(s, 'adjF', 2);
+  turns(s, 'adjB', -1);
+  assert.equal(turnedText(s, 'F'), '已推出 2 圈');
+  assert.equal(turnedText(s, 'B'), '已收回 1 圈');
+  assert.match(actionAt(s, 'adjF', 'e').label, /已推出 2 圈/);
+});

@@ -515,6 +515,7 @@ const wantPos = new THREE.Vector3();
 const wantTarget = new THREE.Vector3();
 const workTarget = new THREE.Vector3();
 let viewShift = 0;
+let workZoom = 0.45; // 維修區拉近多少（關卡可以在 focus 指定，平滑過渡）
 
 function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 5);
@@ -523,9 +524,10 @@ function updateCamera(dt) {
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
   // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著往上看
   wantTarget.set(robot.x * 0.3, (ctl.robotY?.(robot) ?? 0) * 0.6, -0.4 + robot.z * 0.15);
-  if (focus) workTarget.set(focus.x, 0.4, focus.z);
+  if (focus) workTarget.set(focus.x, focus.y ?? 0.4, focus.z);
+  workZoom += ((focus?.zoom ?? 0.45) - workZoom) * (1 - Math.exp(-dt * 2.5));
   wantTarget.lerp(workTarget, workBlend);
-  const dist = view.dist * (1 - 0.45 * workBlend);
+  const dist = view.dist * (1 - workZoom * workBlend);
   const cp = Math.cos(view.pitch);
   wantPos.set(
     wantTarget.x + Math.sin(view.yaw) * cp * dist,
