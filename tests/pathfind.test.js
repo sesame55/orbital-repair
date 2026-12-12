@@ -132,3 +132,13 @@ it('3-1：從起點走得到控制台三個位置和圍欄 8 個方向的遮板�
   }
   for (const s of L31.SPOTS) assert.equal(L31.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('3-2：從起點走得到四個隔離閥、四個量測口和艙門控制盤', async () => {
+  const L32 = await import('../src/levels/3-2/layout.js');
+  reachAll(L32, L32.walkable, L32.START);
+  const byId = Object.fromEntries(L32.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['v1', 'door'], ['p4', 'v2'], ['door', 'p1']]) {
+    assert.ok(findPath(byId[a], byId[b], L32.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L32.SPOTS) assert.equal(L32.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});

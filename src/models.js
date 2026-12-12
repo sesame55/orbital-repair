@@ -31,6 +31,7 @@ export const MODEL_NODES = {
   'sort-station': ['sort-bin', 'bin-stripe', 'pickup-pad', 'zero-panel', 'zero-dial', 'zero-lamp'],
   'battery-cooler': ['cooler-cabinet', 'cooler-display', 'condenser-unit', 'service-panel', 'fin-1', 'fin-2', 'fin-3', 'dust-1', 'dust-2', 'dust-3', 'fan-a', 'fan-b', 'blade-a', 'blade-b'],
   'relay-antenna': ['antenna', 'antenna-yaw', 'antenna-pitch', 'feed-lamp', 'shutter-post', 'shutter-plate', 'antenna-console', 'az-crank', 'el-crank', 'lock-button', 'signal-meter'],
+  'airlock-line': ['air-tank', 'pipe-straight', 'pipe-valve', 'valve-handle', 'valve-lamp', 'pipe-flange', 'seal-ring', 'port-lamp', 'airlock-door', 'door-left', 'door-right', 'door-lamp', 'door-panel', 'door-button', 'pressure-gauge'],
 };
 
 const PLACEHOLDERS = {
@@ -54,6 +55,7 @@ const PLACEHOLDERS = {
   'sort-station': sortStationPlaceholder,
   'battery-cooler': batteryCoolerPlaceholder,
   'relay-antenna': relayAntennaPlaceholder,
+  'airlock-line': airlockLinePlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -874,5 +876,73 @@ export function relayAntennaPlaceholder() {
   panel.position.x = 6;
 
   root.add(antenna, post, panel);
+  return root;
+}
+
+export function airlockLinePlaceholder() {
+  // 六個根節點，程式各自複製來擺（管路沿 x、靠後牆，正面朝 +Z）：
+  // air-tank：儲氣槽，原點在底面中心，直徑 0.76、高 1.7，出氣口在右側（+X）高 0.95。
+  // pipe-straight：直管，原點在左端管中心，沿 +X 長 1 m、直徑 0.12（程式拉長 x）。
+  // pipe-valve：隔離閥，原點在管中心；valve-handle 在上方，和管子平行是開，程式繞 Y 轉 90° 是關；valve-lamp 在正面。
+  // pipe-flange：法蘭，原點在管中心；seal-ring 是兩片法蘭中間的密封圈；port-lamp 是正面量測口上的燈。
+  // airlock-door：氣密艙門，原點在門口底面中心，門框 1.7 × 2.4；door-left、door-right 是關著時的位置，程式往兩側滑開。
+  // door-panel：控制盤，原點在底面中心；door-button 加壓鈕、pressure-gauge 氣壓表燈。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+  const cylX = (r, len, m) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16).rotateZ(Math.PI / 2), m);
+
+  const tankBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.6, 20), mat('#b8bdb0', { metalness: 0.5 }));
+  tankBody.position.y = 0.85;
+  const tankOut = cylX(0.06, 0.4, steel);
+  tankOut.position.set(0.5, 0.95, 0.2);
+  const tank = named('air-tank', tankBody, tankOut, box(0.5, 0.06, 0.5, mat(C.yellow), 0, 1.4, 0));
+
+  const pipeMesh = cylX(0.06, 1, steel);
+  pipeMesh.position.x = 0.5;
+  const pipe = named('pipe-straight', pipeMesh);
+  pipe.position.x = 1;
+
+  const handle = named('valve-handle', box(0.32, 0.03, 0.05, mat('#c0392b'), 0, 0, 0), box(0.04, 0.1, 0.04, trim, 0, -0.05, 0));
+  handle.position.y = 0.17;
+  const vLamp = named('valve-lamp', box(0.1, 0.05, 0.02, lampMat()));
+  vLamp.position.set(0, -0.02, 0.12);
+  const valve = named('pipe-valve', box(0.2, 0.22, 0.22, body, 0, 0, 0), handle, vLamp);
+  valve.position.x = 2;
+
+  const seal = named('seal-ring', new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 20).rotateY(Math.PI / 2), mat('#1f1f1f')));
+  const port = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10).rotateX(Math.PI / 2), steel);
+  port.position.set(0.06, 0, 0.12);
+  const pLamp = named('port-lamp', box(0.06, 0.06, 0.02, lampMat()));
+  pLamp.position.set(0.06, 0, 0.19);
+  const fl1 = cylX(0.14, 0.04, steel), fl2 = cylX(0.14, 0.04, steel);
+  fl1.position.x = -0.04;
+  fl2.position.x = 0.04;
+  const flange = named('pipe-flange', fl1, fl2, seal, port, pLamp);
+  flange.position.x = 3;
+
+  const leaf = (name, x) => {
+    const g = named(name, box(0.8, 2.1, 0.08, mat('#8f9a94', { metalness: 0.5 }), 0, 1.05, 0),
+      box(0.8, 0.08, 0.09, mat(C.yellow), 0, 1.6, 0));
+    g.position.x = x;
+    return g;
+  };
+  const dLamp = named('door-lamp', box(0.6, 0.08, 0.04, lampMat()));
+  dLamp.position.set(0, 2.3, 0.16);
+  const door = named('airlock-door',
+    box(0.12, 2.4, 0.3, trim, -0.85, 1.2, 0),
+    box(0.12, 2.4, 0.3, trim, 0.85, 1.2, 0),
+    box(1.82, 0.2, 0.3, trim, 0, 2.5, 0),
+    box(1.6, 0.04, 0.3, mat(C.yellow), 0, 0.02, 0),
+    leaf('door-left', -0.4), leaf('door-right', 0.4), dLamp);
+  door.position.x = 5;
+
+  const btn = named('door-button', box(0.12, 0.05, 0.12, lampMat()));
+  btn.position.set(0, 1.05, 0.12);
+  const gauge = named('pressure-gauge', box(0.22, 0.1, 0.02, lampMat()));
+  gauge.position.set(0, 1.3, 0.12);
+  const panel = named('door-panel', box(0.3, 1.45, 0.2, body, 0, 0.725, 0), btn, gauge);
+  panel.position.x = 7;
+
+  root.add(tank, pipe, valve, flange, door, panel);
   return root;
 }
