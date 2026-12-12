@@ -26,6 +26,7 @@ export const MODEL_NODES = {
   'backup-battery': ['backup-battery'],
   'freight-lift': ['lift-deck', 'slot-L3', 'slot-L2', 'slot-L1', 'slot-R1', 'slot-R2', 'slot-R3', 'gauge-left', 'gauge-right', 'lift-lamp'],
   'cargo-crates': ['cargo-crate', 'counterweight'],
+  conveyor: ['belt-surface', 'drive-roller', 'idler-roller', 'adjuster-front', 'adjuster-back', 'belt-lamp'],
 };
 
 const PLACEHOLDERS = {
@@ -44,6 +45,7 @@ const PLACEHOLDERS = {
   'backup-battery': backupBatteryPlaceholder,
   'freight-lift': freightLiftPlaceholder,
   'cargo-crates': cargoCratesPlaceholder,
+  conveyor: conveyorPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -584,5 +586,46 @@ export function cargoCratesPlaceholder() {
     box(0.45, 0.06, 0.51, mat(C.yellow), 0, 0.08, 0.25),
     box(0.16, 0.06, 0.12, mat(C.graphite), 0, 0.2, 0.25)); // 吊環座
   root.add(crate, weight);
+  return root;
+}
+
+export function conveyorPlaceholder() {
+  // 原點在地面、皮帶正中央下方；皮帶沿 x，+Z 朝房間。皮帶 x = -2.6..2.6、寬 0.8，頂面 0.85 m。
+  // 驅動輪在 -x 端（馬達裝在外側，最遠到 x = -3.15），從動輪在 +x 端；
+  // 兩支調整螺絲在從動輪外側 z = ±0.32，螺絲頭最遠到 x = +3.05。
+  // belt-surface 的貼圖沿 x 捲動表示皮帶在跑；drive-roller、idler-roller 繞自己的 z 軸轉；
+  // adjuster-front／back 沿 x 前後移動；idler-roller 也會沿 x 移動、繞 y 微歪。
+  const root = new THREE.Group();
+  root.name = 'conveyor';
+  const steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 }), trim = mat(C.graphite);
+  for (const z of [-0.45, 0.45]) {
+    root.add(box(5.5, 0.16, 0.08, trim, 0, 0.74, z)); // 側框
+    root.add(box(5.2, 0.1, 0.03, mat(C.yellow), 0, 0.92, z)); // 側欄
+  }
+  for (const x of [-2.3, -0.8, 0.8, 2.3]) for (const z of [-0.4, 0.4]) root.add(box(0.08, 0.68, 0.08, steel, x, 0.34, z));
+  root.add(box(5.2, 0.06, 0.8, mat('#30363a'), 0, 0.77, 0)); // 皮帶下的承板
+  const surface = named('belt-surface', box(5.2, 0.03, 0.8, mat('#2a3034', { roughness: 0.9 }), 0, 0.835, 0));
+  root.add(surface);
+  const roller = (name, x) => {
+    const g = named(name, new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.84, 16).rotateX(Math.PI / 2), steel));
+    for (const m of [-0.38, -0.1, 0.18]) g.add(box(0.03, 0.17, 0.05, mat(C.cream), 0, 0, m)); // 看得出在轉的記號
+    g.position.set(x, 0.77, 0);
+    return g;
+  };
+  root.add(roller('drive-roller', -2.6), roller('idler-roller', 2.6));
+  // 驅動端馬達
+  root.add(box(0.45, 0.5, 0.5, mat(C.teal), -2.92, 0.55, -0.25));
+  const lamp = named('belt-lamp', box(0.3, 0.06, 0.03, lampMat()));
+  lamp.position.set(-2.92, 0.7, 0.01);
+  root.add(lamp);
+  // 從動端：調整座和兩支螺絲
+  for (const [name, z] of [['adjuster-front', 0.32], ['adjuster-back', -0.32]]) {
+    root.add(box(0.12, 0.22, 0.14, trim, 2.78, 0.77, z)); // 調整座
+    const screw = named(name,
+      new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 10).rotateZ(Math.PI / 2), steel),
+      box(0.05, 0.09, 0.09, mat(C.yellow), 0.12, 0, 0)); // 螺絲頭
+    screw.position.set(2.9, 0.77, z);
+    root.add(screw);
+  }
   return root;
 }

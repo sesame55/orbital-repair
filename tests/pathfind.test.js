@@ -92,3 +92,13 @@ it('2-1：空手走得到每個定點，拿著貨箱在平台各格和配重推�
     assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], L21.walkable, L21.carryClear)), `拿著貨箱從 ${a} 走不到 ${b}`);
   }
 });
+
+it('2-2：從起點走得到每個定點，各定點之間也走得到', async () => {
+  const L22 = await import('../src/levels/2-2/layout.js');
+  reachAll(L22, L22.walkable, L22.START);
+  const byId = Object.fromEntries(L22.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['ruler', 'adjF'], ['adjB', 'belt'], ['console', 'ruler'], ['adjF', 'adjB']]) {
+    assert.ok(findPath(byId[a], byId[b], L22.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L22.SPOTS) assert.equal(L22.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});
