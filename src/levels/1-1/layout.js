@@ -12,6 +12,8 @@ export const CART = { x: -5.0, z: -0.5, halfX: 0.55, halfZ: 0.33, top: 0.58 };
 // faceZ：後牆正面，艙門模型原點對齊這裡；holeW／holeH：牆上門洞（含門框）的寬高
 export const EXIT = { x: 4.55, z: -2.3, doorZ: -3.05, faceZ: -2.97, holeW: 2.2, holeH: 2.64 };
 export const START = { x: -4.3, z: 1.6 };
+// 地上的導引虛線：平台升起後，從左邊經過平台走到對岸艙門
+export const GUIDE_EXIT = [[-2.5, 0], [2.4, 0], [EXIT.x, -0.7], [EXIT.x, -1.75]];
 
 // 護欄：維修溝兩側（平台通道 |z| < RAIL_GAP 留空）與月台前緣。線段 { x0, z0, x1, z1 }。
 const RAIL_X = TRENCH.halfWidth + 0.14, RAIL_GAP = 1.0, FRONT_Z = 3.05;

@@ -168,6 +168,108 @@ function hazardMap() {
   });
 }
 
+/** 3D 值雜訊（固定種子）：在球面上取樣，貼圖左右接得起來、兩極也不會擠成一點。 */
+function noise3(seed) {
+  const rand = rng(seed);
+  const perm = new Uint8Array(512);
+  const p = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const val = Float32Array.from({ length: 256 }, () => rand());
+  const h = (x, y, z) => val[perm[perm[perm[x & 255] + (y & 255)] + (z & 255)]];
+  const fade = (t) => t * t * (3 - 2 * t);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return (x, y, z) => {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const u = fade(x - xi), v = fade(y - yi), w = fade(z - zi);
+    return lerp(
+      lerp(lerp(h(xi, yi, zi), h(xi + 1, yi, zi), u), lerp(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v),
+      lerp(lerp(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), lerp(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v),
+      w,
+    );
+  };
+}
+
+function fbm(n, x, y, z, octaves) {
+  let sum = 0, amp = 0.5, f = 1, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * n(x * f, y * f, z * f);
+    norm += amp;
+    amp *= 0.5;
+    f *= 2.03;
+  }
+  return sum / norm;
+}
+
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** 行星表面（等距長方投影）：深藍海洋、灰綠和土褐色陸地、極地冰帽、帶狀雲層。整體偏暗，不搶室內的光。 */
+let planetTexture = null;
+function planetMap() {
+  if (planetTexture) return planetTexture;
+  const W = 1024, H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const img = g.createImageData(W, H);
+  const land = noise3(11), cloud = noise3(29);
+  for (let py = 0; py < H; py++) {
+    const theta = ((py + 0.5) / H) * Math.PI;
+    const sy = Math.cos(theta), st = Math.sin(theta);
+    for (let px = 0; px < W; px++) {
+      const phi = ((px + 0.5) / W) * Math.PI * 2;
+      // 與 SphereGeometry 的 UV 對應的球面座標
+      const x = -Math.cos(phi) * st, y = sy, z = Math.sin(phi) * st;
+      const e = fbm(land, x * 1.7 + 5, y * 1.7, z * 1.7, 5);
+      let r, gg, b;
+      if (e < 0.555) {
+        const k = smooth(0.4, 0.555, e); // 越靠近海岸越淺
+        r = 12 + 16 * k; gg = 34 + 34 * k; b = 62 + 38 * k;
+      } else {
+        const k = smooth(0.555, 0.7, e);
+        r = 58 + 62 * k; gg = 74 + 30 * k; b = 52 + 22 * k;
+      }
+      const ice = smooth(0.9, 0.97, Math.abs(y) + (e - 0.5) * 0.3);
+      r += (196 - r) * ice; gg += (206 - gg) * ice; b += (214 - b) * ice;
+      // 雲：緯度方向壓扁，看起來像繞著行星的帶狀氣流
+      const cl = fbm(cloud, x * 2.4, y * 6.5 + 3, z * 2.4, 5);
+      const a = smooth(0.53, 0.7, cl) * 0.8;
+      r += (205 - r) * a; gg += (212 - gg) * a; b += (218 - b) * a;
+      const i = (py * W + px) * 4;
+      img.data[i] = r; img.data[i + 1] = gg; img.data[i + 2] = b; img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  planetTexture = new THREE.CanvasTexture(c);
+  planetTexture.colorSpace = THREE.SRGBColorSpace;
+  planetTexture.anisotropy = 8;
+  return planetTexture;
+}
+
+/**
+ * 把「受光面亮、背光面暗」直接烤進頂點顏色（不受室內燈光影響），
+ * 從艙內看出去是一道彎彎的亮邊，背光面幾乎全黑。
+ */
+function bakeDaylight(geo, sunDir, { night = 0.03, day = 0.85 } = {}) {
+  const n = geo.attributes.normal;
+  const colors = new Float32Array(n.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i);
+    const k = night + (day - night) * smooth(-0.12, 0.45, v.dot(sunDir));
+    colors.set([k, k, k], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
 // ---------- 場景 ----------
 
 /**
@@ -178,6 +280,8 @@ function hazardMap() {
  * - hole：{ x, w, h } 後牆開口（艙門、閘門），門框由各關的模型補上
  * - rails、props：護欄線段與貨箱（同時也是各關 layout 的碰撞資料）
  * - lamps：[[x, y]] 牆燈；lights：[[x, z]] 暖色點光；grates：[[x, z]] 排水格柵
+ * 回傳的 setGuide(points) 在地上畫青色導引虛線（points：[[x, z]]，null 收起來），
+ * 各關每格呼叫 update(time) 讓虛線往目標流動。
  */
 export function buildRoom(scene, opts) {
   const { room, trench, hole, rails = [], props = [] } = opts;
@@ -206,7 +310,7 @@ export function buildRoom(scene, opts) {
   const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });
   const gold = mat('#d9a326', { roughness: 0.38, metalness: 0.65 });
   const copper = mat('#a0603a', { roughness: 0.4, metalness: 0.8 });
-  const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.6 * k });
+  const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.8 * k });
 
   // 地板；有維修溝時分成左右兩塊，中間是溝
   const depth = 6.2;
@@ -228,7 +332,7 @@ export function buildRoom(scene, opts) {
       stripe.position.set(s * (TRENCH.halfWidth + 0.11), 0.003, 0);
       stripe.receiveShadow = true;
       world.add(stripe);
-      world.add(box(0.05, 0.06, depth, mat('#3bd6e0', { emissive: '#1fb7c4', emissiveIntensity: 1.2 }), s * (TRENCH.halfWidth - 0.02), -0.12, 0));
+      world.add(box(0.05, 0.06, depth, mat('#3bd6e0', { emissive: '#1fb7c4', emissiveIntensity: 1.6 }), s * (TRENCH.halfWidth - 0.02), -0.12, 0));
       // 溝壁：深色鋼板、支撐肋、銅管
       const wallX = s * (TRENCH.halfWidth - 0.01);
       for (let i = 0; i < 7; i++) {
@@ -240,7 +344,7 @@ export function buildRoom(scene, opts) {
     // 溝底與導引燈
     world.add(box(TRENCH.halfWidth * 2, 0.1, depth, darkSteel, 0, -TRENCH.depth - 0.05, 0));
     for (let i = 0; i < 6; i++) {
-      world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b9fb0', emissiveIntensity: 0.9 }), 0, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
+      world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b9fb0', emissiveIntensity: 1.3 }), 0, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
     }
   }
 
@@ -318,7 +422,8 @@ export function buildRoom(scene, opts) {
     world.add(lamp);
   }
   for (const [x, zz] of opts.lights ?? []) {
-    const light = new THREE.PointLight('#ffad55', 5, 6, 1.6);
+    // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區
+    const light = new THREE.PointLight('#ffad55', 10, 7, 1.6);
     light.position.set(x, 2.1, zz);
     world.add(light);
   }
@@ -338,14 +443,23 @@ export function buildRoom(scene, opts) {
 
   // ---- 窗外：星空、行星、軌道與列車 ----
   world.add(stars());
+  // 行星放低、偏左，舷窗只看得到它右上方的一段弧，右上角留給星空。
+  // 陽光從右後方照過來：右側一道亮邊，往左漸暗到背光面
+  const sunDir = new THREE.Vector3(0.9, 0.15, -0.45).normalize();
   const planet = new THREE.Mesh(
-    new THREE.SphereGeometry(30, 64, 32),
-    new THREE.MeshStandardMaterial({ color: '#2a6fa8', roughness: 0.9, emissive: '#0b2240', emissiveIntensity: 0.6 }),
+    new THREE.SphereGeometry(28, 96, 48),
+    new THREE.MeshBasicMaterial({ map: planetMap(), vertexColors: true }),
   );
-  planet.position.set(-26, -22, -62);
+  planet.position.set(-30, -50, -62);
+  planet.rotation.y = 0.6;
+  // 自轉後頂點的法線方向跟著轉，日照方向要換到行星自己的座標
+  bakeDaylight(planet.geometry, sunDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -planet.rotation.y));
   const atmo = new THREE.Mesh(
-    new THREE.SphereGeometry(31.5, 64, 32),
-    new THREE.MeshBasicMaterial({ color: '#6fe0ff', transparent: true, opacity: 0.12, side: THREE.BackSide, depthWrite: false }),
+    bakeDaylight(new THREE.SphereGeometry(29.2, 96, 48), sunDir, { night: 0, day: 1 }),
+    new THREE.MeshBasicMaterial({
+      color: '#4fb8f0', vertexColors: true, transparent: true, opacity: 0.35,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
   );
   atmo.position.copy(planet.position);
   world.add(planet, atmo);
@@ -365,14 +479,80 @@ export function buildRoom(scene, opts) {
   train.visible = false;
   world.add(train);
 
+  const guide = guidePath();
+  world.add(guide.group);
+
   return {
     group: world,
     train,
+    setGuide: guide.set,
+    update: guide.update,
     reset() {
       train.visible = false;
       train.position.x = -30;
+      guide.set(null);
     },
   };
+}
+
+/**
+ * 地上的導引虛線（設定圖 01、03）：青白色短線沿路線往目標流動，終點有一個方框標記。
+ * 自發光且不經過色調映射，泛光會讓它微微發亮。
+ */
+function guidePath() {
+  const DASH = 0.24, STEP = 0.46, MAX = 120, Y = 0.012, SPEED = 0.5;
+  const group = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({
+    color: '#000000', emissive: '#9ff6ff', emissiveIntensity: 0.9,
+    transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
+  });
+  const geo = new THREE.PlaneGeometry(0.075, DASH).rotateX(-Math.PI / 2);
+  const dashes = new THREE.InstancedMesh(geo, material, MAX);
+  dashes.count = 0;
+  dashes.frustumCulled = false;
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.31, 4, 1).rotateZ(Math.PI / 4).rotateX(-Math.PI / 2), material);
+  marker.visible = false;
+  group.add(dashes, marker);
+  const dummy = new THREE.Object3D();
+  let points = null, segs = [], total = 0;
+
+  function set(next) {
+    if (next === points) return;
+    points = next;
+    segs = [];
+    total = 0;
+    if (points) {
+      for (let i = 1; i < points.length; i++) {
+        const [x0, z0] = points[i - 1], [x1, z1] = points[i];
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        segs.push({ x0, z0, dx: (x1 - x0) / len, dz: (z1 - z0) / len, start: total, len });
+        total += len;
+      }
+      const [ex, ez] = points[points.length - 1];
+      marker.position.set(ex, Y, ez);
+    }
+    marker.visible = !!points;
+    dashes.count = 0;
+  }
+
+  function update(time) {
+    if (!points) return;
+    let n = 0, s = 0;
+    // 終點前留一段空白給方框
+    for (let d = (time * SPEED) % STEP; d < total - 0.32 && n < MAX; d += STEP) {
+      while (d > segs[s].start + segs[s].len) s++;
+      const seg = segs[s], t = d - seg.start + DASH / 2;
+      dummy.position.set(seg.x0 + seg.dx * t, Y, seg.z0 + seg.dz * t);
+      dummy.rotation.set(0, Math.atan2(seg.dx, seg.dz), 0);
+      dummy.updateMatrix();
+      dashes.setMatrixAt(n++, dummy.matrix);
+    }
+    dashes.count = n;
+    dashes.instanceMatrix.needsUpdate = true;
+    marker.scale.setScalar(1 + 0.08 * Math.sin(time * 4));
+  }
+
+  return { group, set, update };
 }
 
 // ---------- 小零件 ----------

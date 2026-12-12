@@ -4,7 +4,7 @@ import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
-  ROOM, START, CABINET, GATE, EXIT, WINDOW, RAILS, PROPS, SPARE_CART, BIN_CART,
+  ROOM, START, CABINET, GATE, EXIT, WINDOW, RAILS, PROPS, SPARE_CART, BIN_CART, GUIDE_SWITCH, GUIDE_EXIT,
   walkable, carryClear, near, nearestSpot, zoneAt,
 } from './layout.js';
 
@@ -34,7 +34,7 @@ export default {
       lights: [[-3.2, -2.1], [0.6, -2.3], [4.4, -1.9]],
       grates: [[-1.4, 1.6], [1.9, 0.9], [-4.9, -1.9]],
     });
-    let state, level, doneT;
+    let state, level, doneT, switched;
 
     const zone = (pos) => (state.done || state.open ? null : zoneAt(pos));
     const nearExit = (pos) => state.open && state.gate >= 1 && near(pos, EXIT, 1.2);
@@ -64,6 +64,7 @@ export default {
         level.init(state);
         room.reset();
         doneT = -1;
+        switched = false;
       },
 
       walkable: (x, z) => walkable(x, z, state.open && state.gate >= 1),
@@ -112,6 +113,11 @@ export default {
           const arrive = Math.min(1, Math.max(0, doneT / 5));
           room.train.position.x = THREE.MathUtils.lerp(-30, GATE.x, 1 - (1 - arrive) ** 3);
         }
+        // 地上的導引虛線：第一次打開閘門開關之前指向開關，閘門全開後指向閘門口
+        if (state.switchOn) switched = true;
+        const guide = state.done ? null : state.open ? (state.gate >= 1 ? GUIDE_EXIT : null) : switched ? null : GUIDE_SWITCH;
+        room.setGuide(guide);
+        room.update(time);
         level.setTarget(current?.ok && current.kind === 'take' ? state.at[current.spot.id] : null);
         const measuring = action?.kind === 'measure' && action.phase === 'work' && action.t < (TIMED.measure.at)
           ? action.point : null;

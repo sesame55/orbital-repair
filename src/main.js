@@ -2,6 +2,7 @@
 // 每一關的規則、配置、場景與演出都在 src/levels/<關卡>/，透過關卡控制器接進來（介面見 levels/index.js）。
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { loadModel } from './models.js';
 import { LEVELS } from './levels/index.js';
 
@@ -20,10 +21,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#040608');
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.8;
+scene.environmentIntensity = 0.6;
 
-// 暗色工業風：場景用色暗，但燈光要夠亮，亮度對照設定圖；主光偏暖；牆燈的暖色點光在 room.js
-scene.add(new THREE.HemisphereLight('#9fbccc', '#15110d', 1.0));
+// 暗色工業風：場景用色暗，但燈光要夠亮，亮度對照設定圖；主光偏暖。
+// 環境光壓低一點、牆燈的暖色點光（room.js）加強，讓燈下亮、角落暗，明暗對比接近設定圖。
+scene.add(new THREE.HemisphereLight('#9fbccc', '#15110d', 0.7));
 const sun = new THREE.DirectionalLight('#ffe0b8', 1.9);
 sun.position.set(-4, 9, 6);
 sun.castShadow = true;
@@ -36,6 +38,101 @@ planetLight.position.set(-6, -2, -8);
 scene.add(planetLight);
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+
+// ---------- 泛光 ----------
+// 只讓會發光的東西（燈箱、光條、狀態燈、導引線）暈開：先用半解析度只畫各材質的自發光
+// （其他東西畫成黑色，仍會擋住後面的光），模糊後疊加到正常畫面上。
+// 正常畫面照舊直接畫，狀態燈「不經過色調映射」的設定（models.js setLight）不受影響。
+// strength：光暈強度；radius：光暈擴散；threshold：自發光亮度低於這個值的不暈開（熄滅的燈）。
+const BLOOM = { strength: 0.7, radius: 0.4, threshold: 0.12, scale: 0.5 };
+const bloom = (() => {
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const pass = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  const black = { [THREE.FrontSide]: new THREE.MeshBasicMaterial({ color: '#000000' }) };
+  black[THREE.DoubleSide] = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.DoubleSide });
+  black[THREE.BackSide] = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.BackSide });
+  const glowCache = new WeakMap();
+  const glows = (m) => m.emissive && m.emissiveIntensity > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0;
+  /** 只畫自發光的替身材質；發光顏色每格跟著原材質更新（狀態燈會變色、閃爍）。 */
+  function glowMaterial(m) {
+    let g = glowCache.get(m);
+    if (!g) {
+      g = new THREE.MeshBasicMaterial({ toneMapped: false });
+      glowCache.set(m, g);
+    }
+    g.color.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
+    if (g.map !== (m.emissiveMap ?? null)) {
+      g.map = m.emissiveMap ?? null;
+      g.needsUpdate = true;
+    }
+    g.side = m.side;
+    g.transparent = m.transparent;
+    g.opacity = m.opacity;
+    g.alphaTest = m.alphaTest;
+    return g;
+  }
+  const swapped = [];
+  const hidden = [];
+  const quad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({
+      map: pass.renderTargetsHorizontal[0].texture,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      depthTest: false, depthWrite: false, toneMapped: false,
+    }),
+  );
+  quad.position.z = -0.5;
+  quad.frustumCulled = false;
+  const overlay = new THREE.Scene().add(quad);
+  const overlayCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  return {
+    setSize(w, h) {
+      const pr = renderer.getPixelRatio() * BLOOM.scale;
+      target.setSize(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr)));
+      pass.setSize(target.width, target.height);
+    },
+    /** 先畫泛光來源並模糊，再畫正常畫面，最後把光暈加上去。 */
+    render() {
+      scene.traverseVisible((o) => {
+        if (o.isMesh) {
+          swapped.push(o, o.material);
+          if (Array.isArray(o.material)) {
+            o.material = o.material.map((m) => (glows(m) ? glowMaterial(m) : black[m.side] ?? black[THREE.FrontSide]));
+          } else if (glows(o.material)) {
+            o.material = glowMaterial(o.material);
+          } else if (o.material.transparent) {
+            hidden.push(o);
+          } else {
+            o.material = black[o.material.side] ?? black[THREE.FrontSide];
+          }
+        } else if (o.isPoints || o.isLine || o.isSprite) {
+          hidden.push(o);
+        }
+      });
+      for (const o of hidden) o.visible = false;
+      const background = scene.background;
+      scene.background = null;
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, camera);
+      pass.render(renderer, null, target, 0, false);
+      renderer.setRenderTarget(null);
+      scene.background = background;
+      for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
+      for (const o of hidden) o.visible = true;
+      swapped.length = hidden.length = 0;
+
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      renderer.autoClear = false;
+      renderer.render(overlay, overlayCamera);
+      renderer.autoClear = true;
+    },
+  };
+})();
+// 陰影只在正常畫面那一次更新，泛光來源那次不重算
+renderer.shadowMap.autoUpdate = false;
 
 // ---------- 關卡與狀態 ----------
 let levelIndex = 0;
@@ -358,6 +455,7 @@ function updateUI(acts) {
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
+  bloom.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -378,7 +476,7 @@ function frame(now) {
     updateCamera(dt);
     hover();
     updateUI(acts);
-    renderer.render(scene, camera);
+    bloom.render();
   }
   requestAnimationFrame(frame);
 }

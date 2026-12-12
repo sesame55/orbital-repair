@@ -4,7 +4,7 @@ import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
-  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, walkable, coilClear, near, nearestSpot,
+  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, GUIDE_EXIT, walkable, coilClear, near, nearestSpot,
 } from './layout.js';
 
 // 各種動作的時間（秒）與狀態在什麼時候改變（at：動作進度 0–1）
@@ -120,6 +120,9 @@ export default {
           const arrive = Math.min(1, Math.max(0, (doneT - 0.8) / 5));
           room.train.position.x = THREE.MathUtils.lerp(-30, 0.4, 1 - (1 - arrive) ** 3);
         }
+        // 平台升好之後，地上的導引虛線指向對岸艙門
+        room.setGuide(G.bridgePassable(state) && !state.done ? GUIDE_EXIT : null);
+        room.update(time);
         // 提示會動到的線圈
         level.setTarget(current?.ok && current.kind === 'take' ? state.at[current.spot.id] : null);
         const testing = action?.kind === 'test' && action.phase === 'work' && action.t < 1;

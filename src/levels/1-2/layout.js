@@ -20,6 +20,9 @@ export const START = { x: -0.6, z: 1.9 };
 export const EXIT = { x: GATE.x, z: -2.25 };
 
 export const WINDOW = [-0.45, 1.35];
+// 地上的導引虛線：開場指向閘門開關；閘門全開後指向閘門口
+export const GUIDE_SWITCH = [[START.x, START.z - 0.4], [SWITCH.x, SWITCH.z + 0.9]];
+export const GUIDE_EXIT = [[0.4, 0.5], [GATE.x, -0.5], [EXIT.x, EXIT.z + 0.4]];
 // 護欄：月台前緣
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
