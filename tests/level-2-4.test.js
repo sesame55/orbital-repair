@@ -113,3 +113,10 @@ it('照提示操作，六種題目都能過關', () => {
     }
   }
 });
+
+it('提示：只打開面板、還沒拍過熱像時，不說「修過東西了」', () => {
+  const s = createState({ puzzle: { dirty: 'fin2', loose: 'fanB' } });
+  openPanel(s);
+  assert.match(repairHint(s), /先站到冷凝器正前方按 Q/);
+  assert.doesNotMatch(repairHint(s), /修過東西/);
+});

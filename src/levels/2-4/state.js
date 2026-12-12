@@ -27,6 +27,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     loose: Object.fromEntries(FANS.map((f) => [f, f === p.loose])),
     open: false, // 檢修面板
     thermal: null, // 熱像儀讀數 { fin1, fin2, fin3 }；修過東西就要重拍
+    measured: false, // 拍過熱像（修過東西後清掉讀數時，提示要說「再看一次」）
     sounds: {}, // 聽診結果 { fanA: 'rattle'／'smooth' }
     cabinet: CABINET.start, // 櫃內溫度（控制器每格更新）
     cooling: false, // 兩處都修好、面板蓋回：櫃內降溫中
@@ -112,6 +113,7 @@ export function measureHeat(state) {
   const a = actionAt(state, 'thermal', 'q');
   if (!a?.ok) return null;
   state.thermal = finTemps(state);
+  state.measured = true;
   state.touched = true;
   state.log.push(`熱像儀：${FINS.map((f, i) => `第 ${i + 1} 片 ${state.thermal[f]}°C`).join('、')}（正常約 ${TEMP.fin}°C）。`);
   return state.thermal;
@@ -153,7 +155,8 @@ export function repairHint(state) {
   const rattling = FANS.filter((f) => state.sounds[f] === 'rattle' && state.loose[f]);
   if (state.open && rattling.length) return `${PART_NAME[rattling[0]]}喀啦喀啦響：站到它前面按 E 鎖緊固定螺絲。`;
   if (!state.thermal) {
-    if (!state.touched) return '先站到冷凝器正前方按 Q，用熱像儀看三片散熱片的溫度。';
+    // 只打開面板還沒拍過熱像，不算「修過東西」
+    if (!state.measured) return '先站到冷凝器正前方按 Q，用熱像儀看三片散熱片的溫度。';
     return '修過東西了，溫度會變：站到冷凝器正前方按 Q，再用熱像儀看一次。';
   }
   const t = state.thermal;
