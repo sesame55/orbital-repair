@@ -50,14 +50,14 @@ function floorMaps() {
   const S = 512, tile = S / 2;
   const draw = (bump) => (g) => {
     const rand = rng(7);
-    g.fillStyle = bump ? '#808080' : '#3f474d';
+    g.fillStyle = bump ? '#808080' : '#5a636a';
     g.fillRect(0, 0, S, S);
     for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
       const x0 = tx * tile, y0 = ty * tile;
       if (!bump) {
         // 每塊鋼板色調略有不同
         const v = Math.floor(rand() * 14) - 7;
-        g.fillStyle = `rgb(${63 + v},${71 + v},${77 + v})`;
+        g.fillStyle = `rgb(${88 + v},${97 + v},${104 + v})`;
         g.fillRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
         // 倒角：上左亮、下右暗
         g.fillStyle = 'rgba(150,160,165,0.35)';
@@ -196,11 +196,11 @@ export function buildRoom(scene, opts) {
   };
   const floorMat = (w, d) => mat('#ffffff', {
     map: repeat(floor.map, w / 1.5, d / 1.5), bumpMap: repeat(floor.bumpMap, w / 1.5, d / 1.5), bumpScale: 1.2,
-    roughness: 0.72, metalness: 0.45,
+    roughness: 0.72, metalness: 0.15,
   });
   const wallMat = (w, h) => mat('#ffffff', {
     map: repeat(wall.map, w / 1.2, h / 2.9), bumpMap: repeat(wall.bumpMap, w / 1.2, h / 2.9), bumpScale: 1.5,
-    roughness: 0.62, metalness: 0.35,
+    roughness: 0.62, metalness: 0.1,
   });
   const steel = mat('#4a5257', { roughness: 0.5, metalness: 0.7 });
   const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });

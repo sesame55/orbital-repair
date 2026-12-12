@@ -14,16 +14,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.3;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#040608');
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environmentIntensity = 0.8;
 
-// 暗色工業風：環境光壓低，主光偏暖；牆燈的暖色點光在 room.js
-scene.add(new THREE.HemisphereLight('#9fbccc', '#15110d', 0.55));
+// 暗色工業風：場景用色暗，但燈光要夠亮，亮度對照設定圖；主光偏暖；牆燈的暖色點光在 room.js
+scene.add(new THREE.HemisphereLight('#9fbccc', '#15110d', 1.0));
 const sun = new THREE.DirectionalLight('#ffe0b8', 1.9);
 sun.position.set(-4, 9, 6);
 sun.castShadow = true;
