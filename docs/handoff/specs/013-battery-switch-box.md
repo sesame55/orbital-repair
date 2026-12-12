@@ -1,6 +1,6 @@
 # 013 備援電池切換箱
 
-- 狀態：待製作
+- 狀態：v0.1 已交付（待遊戲整合）
 - 檔案：`models-src/battery-switch-box.glb`（原始檔；遊戲用的壓縮版 `assets/models/battery-switch-box.glb` 由 Claude 產生）
 - 對應關卡：1-4 備援電池切換箱
 
@@ -56,4 +56,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-12 | v0.1 | 56,512 三角面，512 × 512 PBR 貼圖，外框 1.600 × 1.300 × 0.701 m（X × Y × Z）。重匯確認槽位、旋鈕三檔與四個獨立燈材質。[預覽](../previews/battery-switch-box.png) · [電池抽出](../previews/battery-switch-box-extracted.png)。 |
