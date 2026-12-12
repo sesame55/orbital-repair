@@ -198,6 +198,9 @@ export function whereIs(state, id) {
   return place ? PLACE_NAME[place] : '';
 }
 
+/** 某一側平台還有幾個空格。 */
+const freeSlots = (state, side) => SLOTS.filter((p) => p[0] === side && !state.at[p]).length;
+
 /** 維修提示：依目前進度，告訴玩家下一步。 */
 export function repairHint(state) {
   if (state.lifted) return '平台平穩上升中。';
@@ -206,7 +209,17 @@ export function repairHint(state) {
   const reading = `負載：左 ${left}、右 ${right}（差 ${diff}）。`;
   if (state.hand) {
     const it = state.items[state.hand];
-    return `${reading}手上拿著${itemName(state, state.hand)}${it.type === 'crate' ? '，看負載表掉了多少就知道它多重' : ''}。放到平台的空格${it.type === 'weight' ? '或配重推車' : ''}。`;
+    const base = `${reading}手上拿著${itemName(state, state.hand)}${it.type === 'crate' ? '，看負載表掉了多少就知道它多重' : ''}。`;
+    // 失敗兩次以上：拿著東西時也繼續說要放哪一邊
+    if (state.fails >= 2) {
+      const plan = solve(state);
+      if (plan) {
+        const to = plan.assign[state.hand];
+        if (to && freeSlots(state, to)) return `${base}放到平台${SIDE_NAME[to]}的空格。`;
+        if (!to) return `${base}放回配重推車。`;
+      }
+    }
+    return `${base}放到平台的空格${it.type === 'weight' ? '或配重推車' : ''}。`;
   }
   if (!state.tests) return `${reading}先到控制台按 E 試升一次，看平台往哪邊歪。`;
   const missing = CRATES.filter((c) => !cratesOnDeck(state).includes(c));
@@ -218,7 +231,10 @@ export function repairHint(state) {
     if (plan) {
       const ids = [...CRATES, 'W1', 'W2'];
       const cur = (id) => sideOf(PLACES.find((p) => state.at[p] === id) ?? '') ?? null;
-      const id = ids.find((x) => plan.assign[x] !== cur(x));
+      // 只建議現在做得到的一步：目標那一側還有空格（或放回推車）。
+      // 例如要左右交換時，左側已經滿了，就先建議把左側的移出去。
+      const todo = ids.filter((x) => plan.assign[x] !== cur(x));
+      const id = todo.find((x) => !plan.assign[x] || freeSlots(state, plan.assign[x])) ?? todo[0];
       if (id) {
         const to = plan.assign[id];
         return `${reading}試試把${itemName(state, id)}${to ? `移到${SIDE_NAME[to]}` : '放回配重推車'}。`;

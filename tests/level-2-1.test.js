@@ -1,7 +1,7 @@
 // 關卡 2-1 貨運升降機：重排貨箱和配重，左右負載差 1 以內才平穩上升。
 import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, actionAt, take, put, testLift, complete, load, solve, repairHint, SLOTS, CRATES } from '../src/levels/2-1/state.js';
+import { createState, actionAt, take, put, testLift, complete, load, solve, repairHint, SLOTS, CRATES, CART_SLOTS } from '../src/levels/2-1/state.js';
 
 // 固定題目：左 A4 B3、右 C1 D2 → 左 7、右 3
 const PUZZLE = {
@@ -88,4 +88,32 @@ it('solve 找出最少移動次數的擺法', () => {
   const s = fresh();
   const plan = solve(s);
   assert.ok(plan.moves <= 2);
+});
+
+it('失敗兩次後照提示一步步做，每一題都能過關（提示不會叫你放到已經滿了的一側）', () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let n = 0; n < 1500; n++) {
+    const s = createState({ random });
+    testLift(s);
+    testLift(s);
+    for (let step = 0; step < 12 && !s.lifted; step++) {
+      const h = repairHint(s);
+      if (/兩側差 1 以內了/.test(h)) {
+        testLift(s);
+        break;
+      }
+      const m = h.match(/試試把(貨箱 (\w)|配重塊（重 (\d)）)(移到(左側|右側)|放回配重推車)/);
+      assert.ok(m, h);
+      const id = m[2] ?? (m[3] === '1' ? 'W1' : 'W2');
+      const from = Object.keys(s.at).find((p) => s.at[p] === id);
+      const targets = m[5] ? SLOTS.filter((p) => p[0] === (m[5] === '左側' ? 'L' : 'R')) : CART_SLOTS;
+      const to = targets.find((p) => !s.at[p]);
+      assert.ok(to, `目標那一側沒有空格：${h}`);
+      assert.ok(take(s, from));
+      if (m[5]) assert.match(repairHint(s), new RegExp(`放到平台${m[5]}`));
+      assert.ok(put(s, to));
+    }
+    assert.ok(s.lifted, JSON.stringify(s.at));
+  }
 });

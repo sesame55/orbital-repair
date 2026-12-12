@@ -335,7 +335,8 @@ function runTarget(t, key) {
   // 左鍵點只能量電的地方（量測點）就直接量
   const a = t.acts[key] ?? (key === 'e' ? t.acts.q : null);
   if (!a) {
-    say(key === 'q' ? '這裡沒有量測點' : '這裡現在沒有要做的事');
+    // 右鍵點到沒有 Q 動作的地方：說明依關卡不同（1-2 是量測點），沒寫的關卡用通用說法
+    say(key === 'q' ? LEVELS[levelIndex].qMiss ?? '右鍵（Q）在這裡沒有作用' : '這裡現在沒有要做的事');
     return;
   }
   if (!a.ok) {
