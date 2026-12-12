@@ -298,10 +298,12 @@ function chooseSpot(ids, hit) {
       if (facing.length) pool = facing;
     }
   }
-  let best = null, bestD = Infinity;
+  // 幾個定點面向同一點時（如 2-3 的三個接線盒），再比跟站位的距離
+  let best = null, bestD = Infinity, bestS = Infinity;
   for (const s of pool) {
     const d = Math.hypot(hit.point.x - s.faceX, hit.point.z - s.faceZ);
-    if (d < bestD) [best, bestD] = [s, d];
+    const ds = Math.hypot(hit.point.x - s.x, hit.point.z - s.z);
+    if (d < bestD - 1e-6 || (Math.abs(d - bestD) <= 1e-6 && ds < bestS)) [best, bestD, bestS] = [s, d, ds];
   }
   return best;
 }
