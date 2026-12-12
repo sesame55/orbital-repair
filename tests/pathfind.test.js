@@ -142,3 +142,15 @@ it('3-2：從起點走得到四個隔離閥、四個量測口和艙門控制盤'
   }
   for (const s of L32.SPOTS) assert.equal(L32.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('3-3：從起點走得到四根軸、齒輪架七格和控制台，拿著齒輪在齒輪架和齒輪箱之間走得到', async () => {
+  const L33 = await import('../src/levels/3-3/layout.js');
+  reachAll(L33, L33.walkable, L33.START);
+  const byId = Object.fromEntries(L33.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['r1', 'b2'], ['a1', 'r7'], ['r4', 'a2'], ['b1', 'r2']]) {
+    const path = findPath(byId[a], byId[b], L33.walkable, L33.carryClear);
+    assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], L33.walkable, L33.carryClear)), `拿著齒輪從 ${a} 走不到 ${b}`);
+  }
+  assert.ok(findPath(byId.b2, byId.console, L33.walkable));
+  for (const s of L33.SPOTS) assert.equal(L33.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});

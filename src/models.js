@@ -32,6 +32,7 @@ export const MODEL_NODES = {
   'battery-cooler': ['cooler-cabinet', 'cooler-display', 'condenser-unit', 'service-panel', 'fin-1', 'fin-2', 'fin-3', 'dust-1', 'dust-2', 'dust-3', 'fan-a', 'fan-b', 'blade-a', 'blade-b'],
   'relay-antenna': ['antenna', 'antenna-yaw', 'antenna-pitch', 'feed-lamp', 'shutter-post', 'shutter-plate', 'antenna-console', 'az-crank', 'el-crank', 'lock-button', 'signal-meter'],
   'airlock-line': ['air-tank', 'pipe-straight', 'pipe-valve', 'valve-handle', 'valve-lamp', 'pipe-flange', 'seal-ring', 'port-lamp', 'airlock-door', 'door-left', 'door-right', 'door-lamp', 'door-panel', 'door-button', 'pressure-gauge'],
+  'sun-tracker': ['tracker-gearbox', 'shaft-a1', 'shaft-a2', 'shaft-b1', 'shaft-b2', 'gearbox-lamp', 'gear-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'solar-panel', 'panel-yaw', 'panel-lamp', 'gear-12', 'gear-15', 'gear-20', 'gear-24', 'gear-30', 'gear-36', 'gear-40', 'gear-45', 'gear-48', 'gear-15-worn', 'gear-45-worn'],
 };
 
 const PLACEHOLDERS = {
@@ -56,6 +57,7 @@ const PLACEHOLDERS = {
   'battery-cooler': batteryCoolerPlaceholder,
   'relay-antenna': relayAntennaPlaceholder,
   'airlock-line': airlockLinePlaceholder,
+  'sun-tracker': sunTrackerPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -944,5 +946,94 @@ export function airlockLinePlaceholder() {
   panel.position.x = 7;
 
   root.add(tank, pipe, valve, flange, door, panel);
+  return root;
+}
+
+export function sunTrackerPlaceholder() {
+  // 根節點（程式各自複製來擺，正面朝 +Z）：
+  // tracker-gearbox：追日齒輪箱，原點在箱底正面中心往後 0.36（箱體中心線）。四個 shaft-* 是軸端
+  //   （齒輪背面貼的位置），高 0.62、z +0.36；A1 x -1.05、A2 x -0.6、B1 x +0.6、B2 x +1.05。
+  // gear-NN：NN 齒的齒輪，原點在背面的軸孔中心，往 +Z 厚 0.07，半徑 NN × 0.0075。gear-15-worn、gear-45-worn 是磨損版。
+  // gear-rack：齒輪架，原點在底面中心；rack-hook-1…7 是掛鉤（齒輪背面貼的位置），間距 0.72、高 0.52、z +0.25。
+  // solar-panel：太陽板支柱，原點在底面中心；panel-yaw 在柱頂繞 Y 轉，panel-lamp 是板上的燈。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+  const brass = mat('#b48a3c', { metalness: 0.7, roughness: 0.4 });
+
+  // ---- 齒輪箱 ----
+  const shaft = (name, x) => {
+    const n = named(name);
+    n.position.set(x, 0.62, 0.36);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 12).rotateX(Math.PI / 2), steel);
+    rod.position.z = -0.08;
+    n.add(rod);
+    return n;
+  };
+  const lamp = named('gearbox-lamp', box(0.5, 0.06, 0.03, lampMat()));
+  lamp.position.set(0, 1.32, 0.2);
+  const gearbox = named('tracker-gearbox',
+    box(3.1, 0.3, 0.6, trim, 0, 0.15, 0),
+    box(3.1, 1.25, 0.12, body, 0, 0.88, -0.24),
+    box(0.5, 0.5, 0.5, mat(C.copper, { metalness: 0.6 }), -1.55, 0.62, 0.02),
+    box(1.2, 0.08, 0.08, steel, 0, 0.62, 0.2),
+    lamp,
+    shaft('shaft-a1', -1.05), shaft('shaft-a2', -0.6), shaft('shaft-b1', 0.6), shaft('shaft-b2', 1.05));
+  gearbox.position.x = 0;
+
+  // ---- 齒輪：圓盤加一圈齒，背面原點 ----
+  const gear = (teeth, worn) => {
+    const r = teeth * 0.0075;
+    const g = named(`gear-${teeth}${worn ? '-worn' : ''}`);
+    const m = worn ? mat('#8a6a35', { metalness: 0.6, roughness: 0.6 }) : brass;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.02, r - 0.02, 0.07, 32).rotateX(Math.PI / 2), m);
+    disc.position.z = 0.035;
+    g.add(disc);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.09, 12).rotateX(Math.PI / 2), steel);
+    hub.position.z = 0.045;
+    g.add(hub);
+    for (let i = 0; i < teeth; i++) {
+      if (worn && i % 7 === 3) continue; // 缺角
+      const a = (i / teeth) * Math.PI * 2;
+      const tooth = box(0.03, 0.035, 0.07, m, Math.cos(a) * (r - 0.005), Math.sin(a) * (r - 0.005), 0.035);
+      tooth.rotation.z = a;
+      g.add(tooth);
+    }
+    g.position.set(3 + teeth * 0.02, 1, 0);
+    return g;
+  };
+  const gears = [12, 15, 20, 24, 30, 36, 40, 45, 48].map((t) => gear(t, false));
+  gears.push(gear(15, true), gear(45, true));
+
+  // ---- 齒輪架 ----
+  const hooks = Array.from({ length: 7 }, (_, i) => {
+    const h = named(`rack-hook-${i + 1}`);
+    h.position.set((i - 3) * 0.72, 0.52, 0.25);
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8).rotateX(Math.PI / 2), steel);
+    peg.position.z = -0.05;
+    h.add(peg);
+    return h;
+  });
+  const rack = named('gear-rack',
+    box(4.9, 0.08, 0.4, trim, 0, 0.04, 0),
+    box(4.9, 1.0, 0.06, mat('#3b4449'), 0, 0.55, 0.1),
+    box(0.08, 1.1, 0.3, trim, -2.45, 0.55, 0), box(0.08, 1.1, 0.3, trim, 2.45, 0.55, 0),
+    ...hooks);
+  rack.position.x = -6;
+
+  // ---- 太陽板 ----
+  const pLamp = named('panel-lamp', box(0.14, 0.06, 0.03, lampMat()));
+  pLamp.position.set(0, 0.05, 0.12);
+  const panelYaw = named('panel-yaw',
+    box(1.8, 1.1, 0.06, mat('#1d3a5c', { metalness: 0.3, roughness: 0.3 }), 0, 0.3, 0.05),
+    box(1.86, 0.06, 0.08, steel, 0, 0.86, 0.05), pLamp);
+  panelYaw.position.y = 2.2;
+  panelYaw.children[0].rotation.x = -0.5;
+  const solar = named('solar-panel',
+    box(0.4, 0.1, 0.4, trim, 0, 0.05, 0),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 12), steel).translateY(1.1),
+    panelYaw);
+  solar.position.x = 8;
+
+  root.add(gearbox, rack, solar, ...gears);
   return root;
 }
