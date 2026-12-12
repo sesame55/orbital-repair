@@ -30,6 +30,7 @@ export const MODEL_NODES = {
   'sorting-arm': ['arm-base', 'arm-shoulder', 'arm-elbow', 'arm-gripper', 'arm-lamp', 'motor-1', 'motor-2', 'motor-3', 'cover-1', 'cover-2', 'cover-3', 'plug-1', 'plug-2', 'plug-3'],
   'sort-station': ['sort-bin', 'bin-stripe', 'pickup-pad', 'zero-panel', 'zero-dial', 'zero-lamp'],
   'battery-cooler': ['cooler-cabinet', 'cooler-display', 'condenser-unit', 'service-panel', 'fin-1', 'fin-2', 'fin-3', 'dust-1', 'dust-2', 'dust-3', 'fan-a', 'fan-b', 'blade-a', 'blade-b'],
+  'relay-antenna': ['antenna', 'antenna-yaw', 'antenna-pitch', 'feed-lamp', 'shutter-post', 'shutter-plate', 'antenna-console', 'az-crank', 'el-crank', 'lock-button', 'signal-meter'],
 };
 
 const PLACEHOLDERS = {
@@ -52,6 +53,7 @@ const PLACEHOLDERS = {
   'sorting-arm': sortingArmPlaceholder,
   'sort-station': sortStationPlaceholder,
   'battery-cooler': batteryCoolerPlaceholder,
+  'relay-antenna': relayAntennaPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -805,5 +807,72 @@ export function batteryCoolerPlaceholder() {
   unit.add(panel);
   unit.position.x = 3;
   root.add(cooler, unit);
+  return root;
+}
+
+export function relayAntennaPlaceholder() {
+  // 三個根節點，程式各自複製來擺：
+  // antenna：天線，原點在地面、圍欄圓心。圍欄半徑 1.5（只有低矮的環和短柱，遮板另外擺）。
+  //   antenna-yaw 在 (0, 1.6, 0)，繞 Y 轉（0 時碟面朝 -Z）；antenna-pitch 是它的子節點，繞 X 轉（正值往上仰）。
+  //   碟面直徑約 1.8，feed-lamp 是饋源頭上的燈。
+  // shutter-post：圍欄上的遮板座，原點在地面、座的中心，正面朝 +Z（朝外）；shutter-plate 往下收進底座（程式移動 y）。
+  // antenna-console：天線控制台，原點在底面中心，2.0 × 1.0 × 0.6，正面朝 +Z；
+  //   az-crank（x = -0.7）、el-crank（x = 0）是旋鈕，繞自己的 Z 轉；lock-button（x = 0.7）往下按；signal-meter 是訊號燈條。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+
+  const antenna = named('antenna');
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.04, 8, 48).rotateX(Math.PI / 2), mat(C.yellow));
+  ring.position.y = 0.55;
+  antenna.add(ring);
+  for (let k = 0; k < 16; k++) {
+    const a = ((k + 0.5) * Math.PI) / 8;
+    antenna.add(box(0.06, 0.55, 0.06, trim, 1.5 * Math.sin(a), 0.275, -1.5 * Math.cos(a)));
+  }
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 16), trim);
+  ped.position.y = 0.7;
+  antenna.add(ped);
+  const yawNode = named('antenna-yaw', box(0.5, 0.3, 0.5, body, 0, 0.05, 0));
+  yawNode.position.y = 1.6;
+  const pitchNode = named('antenna-pitch');
+  pitchNode.position.y = 0.3;
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(0.9, 24, 10, 0, Math.PI * 2, 0, 0.62).rotateX(Math.PI / 2),
+    mat('#d9d4ba', { side: THREE.DoubleSide, roughness: 0.5 }));
+  dish.position.z = -0.78; // 碟面凹面朝 -Z，背面頂點在樞軸後方一點
+  const feedArm = box(0.05, 0.05, 0.75, steel, 0, 0, -0.3);
+  const lamp = named('feed-lamp', box(0.12, 0.12, 0.08, lampMat()));
+  lamp.position.z = -0.7;
+  pitchNode.add(dish, feedArm, lamp, box(0.3, 0.3, 0.2, trim, 0, 0, 0.05));
+  yawNode.add(pitchNode);
+  antenna.add(yawNode);
+
+  const post = named('shutter-post',
+    box(0.8, 0.15, 0.22, trim, 0, 0.075, 0),
+    box(0.06, 1.25, 0.08, steel, -0.4, 0.625, 0),
+    box(0.06, 1.25, 0.08, steel, 0.4, 0.625, 0));
+  const plate = named('shutter-plate', box(0.74, 1.1, 0.04, mat('#8a8f80', { metalness: 0.5 }), 0, 0, 0),
+    box(0.74, 0.08, 0.05, mat(C.yellow), 0, 0.5, 0.005));
+  plate.position.y = 0.7;
+  post.add(plate);
+  post.position.x = 3;
+
+  const panel = named('antenna-console',
+    box(2.0, 0.9, 0.6, body, 0, 0.45, 0),
+    box(2.0, 0.08, 0.62, trim, 0, 0.94, 0),
+    box(2.0, 0.5, 0.08, trim, 0, 1.2, -0.27));
+  const crank = (name, x) => {
+    const g = named(name, new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20).rotateX(Math.PI / 2), mat(C.graphite)),
+      box(0.03, 0.12, 0.03, mat(C.yellow), 0, 0.06, 0.04));
+    g.position.set(x, 1.15, -0.2);
+    return g;
+  };
+  const button = named('lock-button', box(0.18, 0.06, 0.18, lampMat()));
+  button.position.set(0.7, 1.0, 0.05);
+  const meter = named('signal-meter', box(1.6, 0.08, 0.02, lampMat()));
+  meter.position.set(0, 1.38, -0.22);
+  panel.add(crank('az-crank', -0.7), crank('el-crank', 0), button, meter);
+  panel.position.x = 6;
+
+  root.add(antenna, post, panel);
   return root;
 }

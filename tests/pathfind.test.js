@@ -122,3 +122,13 @@ it('2-4：從起點走得到冷凝器前每個定點，散熱片、風扇、熱�
   }
   for (const s of L24.SPOTS) assert.equal(L24.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('3-1：從起點走得到控制台三個位置和圍欄 8 個方向的遮板定點', async () => {
+  const L31 = await import('../src/levels/3-1/layout.js');
+  reachAll(L31, L31.walkable, L31.START);
+  const byId = Object.fromEntries(L31.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['s0', 's4'], ['az', 's2'], ['lock', 's7'], ['s6', 'el']]) {
+    assert.ok(findPath(byId[a], byId[b], L31.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L31.SPOTS) assert.equal(L31.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});
