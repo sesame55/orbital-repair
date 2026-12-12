@@ -24,6 +24,8 @@ export const MODEL_NODES = {
   'bearing-parts': ['bearing-unit', 'retaining-ring', 'bearing-cover'],
   'battery-switch-box': ['bay-battery', 'selector-knob', 'lamp-gate', 'lamp-platform', 'charge-1', 'charge-2'],
   'backup-battery': ['backup-battery'],
+  'freight-lift': ['lift-deck', 'slot-L3', 'slot-L2', 'slot-L1', 'slot-R1', 'slot-R2', 'slot-R3', 'gauge-left', 'gauge-right', 'lift-lamp'],
+  'cargo-crates': ['cargo-crate', 'counterweight'],
 };
 
 const PLACEHOLDERS = {
@@ -40,6 +42,8 @@ const PLACEHOLDERS = {
   'bearing-parts': bearingPartsPlaceholder,
   'battery-switch-box': batterySwitchBoxPlaceholder,
   'backup-battery': backupBatteryPlaceholder,
+  'freight-lift': freightLiftPlaceholder,
+  'cargo-crates': cargoCratesPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -527,5 +531,58 @@ export function backupBatteryPlaceholder() {
     box(0.06, 0.06, 0.04, mat(C.copper, { metalness: 0.8 }), -0.1, 0, -0.01),
     box(0.06, 0.06, 0.04, mat(C.copper, { metalness: 0.8 }), 0.1, 0, -0.01));
   root.add(battery);
+  return root;
+}
+
+export function freightLiftPlaceholder() {
+  // 原點在地面、六個格位原點那條線的中點；+Z 朝房間。
+  // 平台頂面 0.58 m，前後從 z = -0.3 到 +0.6，左右 ±2.45。六格的定位點在 x = ±0.4、±1.2、±2.0，
+  // 高 0.75（貨箱中心）、z = 0（貨箱插入端，貨箱往 +Z 延伸 0.5）。
+  // lift-deck（平台加六格）會傾斜、上升；井架和負載表不動。
+  const root = new THREE.Group();
+  root.name = 'freight-lift';
+  const steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 }), trim = mat(C.graphite);
+  for (const x of [-2.6, 2.6]) root.add(box(0.2, 4.2, 0.2, steel, x, 2.1, -0.55)); // 井架立柱
+  root.add(box(5.4, 0.3, 0.3, trim, 0, 4.1, -0.55)); // 頂梁
+  root.add(box(5.0, 0.12, 0.6, trim, 0, 0.06, 0.15)); // 平台下的井口框
+  // 負載表：左右各一面，裝在井架上
+  for (const [name, x] of [['gauge-left', -1.2], ['gauge-right', 1.2]]) {
+    root.add(box(0.9, 0.5, 0.08, trim, x, 2.5, -0.6));
+    const g = named(name, box(0.7, 0.3, 0.02, lampMat()));
+    g.position.set(x, 2.5, -0.55);
+    root.add(g);
+  }
+  const lamp = named('lift-lamp', box(4.4, 0.06, 0.04, lampMat()));
+  lamp.position.set(0, 3.9, -0.38);
+  root.add(lamp);
+
+  const deck = named('lift-deck',
+    box(4.9, 0.1, 0.9, mat('#3a4247', { metalness: 0.5, roughness: 0.6 }), 0, 0.53, 0.15),
+    box(4.9, 0.45, 0.8, trim, 0, 0.25, 0.15),
+    box(4.9, 0.03, 0.06, mat(C.yellow), 0, 0.595, 0.57),
+    box(0.06, 0.12, 0.9, mat(C.yellow), 0, 0.64, 0.15)); // 中線：分左右兩側
+  root.add(deck);
+  for (const [id, x] of [['L3', -2.0], ['L2', -1.2], ['L1', -0.4], ['R1', 0.4], ['R2', 1.2], ['R3', 2.0]]) {
+    const slot = named(`slot-${id}`);
+    slot.position.set(x, 0.75, 0);
+    deck.add(slot, box(0.5, 0.01, 0.56, mat('#2b3338'), x, 0.585, 0.25));
+  }
+  return root;
+}
+
+export function cargoCratesPlaceholder() {
+  // 兩種，原點都在後端中心、離底面 0.17 m（物件中心高），沿 +Z 延伸 0.5；寬 0.44 × 高 0.34（和 009 零件匣同外框）。
+  const root = new THREE.Group();
+  root.name = 'cargo-crates';
+  const crate = named('cargo-crate',
+    box(0.44, 0.34, 0.5, mat('#8a6a42', { roughness: 0.8 }), 0, 0, 0.25),
+    box(0.46, 0.05, 0.52, mat(C.graphite), 0, 0.15, 0.25),
+    box(0.46, 0.05, 0.52, mat(C.graphite), 0, -0.15, 0.25),
+    box(0.2, 0.12, 0.01, mat(C.cream), 0, 0, 0.505));
+  const weight = named('counterweight',
+    box(0.44, 0.34, 0.5, mat('#30363a', { metalness: 0.7, roughness: 0.4 }), 0, 0, 0.25),
+    box(0.45, 0.06, 0.51, mat(C.yellow), 0, 0.08, 0.25),
+    box(0.16, 0.06, 0.12, mat(C.graphite), 0, 0.2, 0.25)); // 吊環座
+  root.add(crate, weight);
   return root;
 }

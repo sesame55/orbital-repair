@@ -82,3 +82,13 @@ it('1-4：空手走得到切換箱和推車；平台升好、閘門全開後走�
   assert.equal(findPath(L14.START, L14.EXIT, (x, z) => L14.walkable(x, z, false, true)), null, '平台沒升起不該過得去');
   assert.ok(findPath(L14.START, L14.EXIT, (x, z) => L14.walkable(x, z, true, true)), '走不到閘門');
 });
+
+it('2-1：空手走得到每個定點，拿著貨箱在平台各格和配重推車之間走得到', async () => {
+  const L21 = await import('../src/levels/2-1/layout.js');
+  reachAll(L21, L21.walkable, L21.START);
+  const byId = Object.fromEntries(L21.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['L3', 'R3'], ['R2', 'L1'], ['cwL', 'R1'], ['L2', 'cwR']]) {
+    const path = findPath(byId[a], byId[b], L21.walkable, L21.carryClear);
+    assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], L21.walkable, L21.carryClear)), `拿著貨箱從 ${a} 走不到 ${b}`);
+  }
+});

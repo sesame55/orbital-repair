@@ -2,6 +2,8 @@
 
 Claude 負責網頁遊戲程式，Codex 負責 Blender 模型與 `.glb`。這個資料夾是雙方唯一的交接點。
 
+試玩測試的待測清單與回報方式見 [testing.md](testing.md)（給測試的 AI）。
+
 ## 流程
 
 1. **規格**：Claude 在 `specs/` 新增一份規格，例如 `specs/001-control-box.md`，狀態設為 `待製作`。
