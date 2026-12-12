@@ -94,7 +94,8 @@ export function createLevel(scene, assets) {
   BINS.forEach((b, i) => {
     const m = station.getObjectByName('sort-bin').clone(true);
     m.position.set(b.x, 0, b.z);
-    m.rotation.set(0, (b.deg + 90) * DEG, 0); // 開口那面朝機械臂
+    // 不轉向：色條朝玩家，籃子和貨箱同方向（籃子斜放的話，沒轉向的貨箱會穿過籃壁）
+    m.rotation.set(0, 0, 0);
     const stripe = m.getObjectByName('bin-stripe');
     ownMaterials(stripe);
     setLight(stripe, new THREE.Color(BIN_TINT[i]), 0.7);
