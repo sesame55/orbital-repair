@@ -110,6 +110,9 @@ export function setEmissive(node, color, intensity = 1) {
   });
 }
 
+/** 狀態燈整體亮度：intensity 1 實際發光 LIGHT_GAIN（不經過色調映射，太亮會刺眼、泛光太大）。 */
+export const LIGHT_GAIN = 0.65;
+
 /** 狀態燈：底色壓暗、只靠發光，且不經過色調映射，琥珀和青色才不會被洗成米白。 */
 export function setLight(node, color, intensity = 1) {
   node.traverse((o) => {
@@ -121,7 +124,7 @@ export function setLight(node, color, intensity = 1) {
       }
       m.color?.set('#000000');
       m.emissive?.set(color);
-      if (m.emissive) m.emissiveIntensity = intensity;
+      if (m.emissive) m.emissiveIntensity = intensity * LIGHT_GAIN;
     }
   });
 }

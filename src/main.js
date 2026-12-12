@@ -47,7 +47,7 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
 // （其他東西畫成黑色，仍會擋住後面的光），模糊後疊加到正常畫面上。
 // 正常畫面照舊直接畫，狀態燈「不經過色調映射」的設定（models.js setLight）不受影響。
 // strength：光暈強度；radius：光暈擴散；threshold：自發光亮度低於這個值的不暈開（熄滅的燈）。
-const BLOOM = { strength: 0.7, radius: 0.4, threshold: 0.12, scale: 0.5 };
+const BLOOM = { strength: 0.4, radius: 0.35, threshold: 0.2, scale: 0.5 };
 const bloom = (() => {
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const pass = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);

@@ -310,7 +310,7 @@ export function buildRoom(scene, opts) {
   const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });
   const gold = mat('#d9a326', { roughness: 0.38, metalness: 0.65 });
   const copper = mat('#a0603a', { roughness: 0.4, metalness: 0.8 });
-  const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.8 * k });
+  const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.1 * k });
 
   // 地板；有維修溝時分成左右兩塊，中間是溝
   const depth = 6.2;
@@ -423,7 +423,7 @@ export function buildRoom(scene, opts) {
   }
   for (const [x, zz] of opts.lights ?? []) {
     // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區
-    const light = new THREE.PointLight('#ffad55', 10, 7, 1.6);
+    const light = new THREE.PointLight('#ffad55', 7, 7, 1.6);
     light.position.set(x, 2.1, zz);
     world.add(light);
   }
@@ -503,8 +503,8 @@ function guidePath() {
   const DASH = 0.24, STEP = 0.46, MAX = 120, Y = 0.012, SPEED = 0.5;
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({
-    color: '#000000', emissive: '#9ff6ff', emissiveIntensity: 0.9,
-    transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
+    color: '#000000', emissive: '#9ff6ff', emissiveIntensity: 0.5,
+    transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false,
   });
   const geo = new THREE.PlaneGeometry(0.075, DASH).rotateX(-Math.PI / 2);
   const dashes = new THREE.InstancedMesh(geo, material, MAX);
