@@ -283,15 +283,33 @@ function bakeDaylight(geo, sunDir, { night = 0.03, day = 0.85 } = {}) {
  * 回傳的 setGuide(points) 在地上畫青色導引虛線（points：[[x, z]]，null 收起來），
  * 各關每格呼叫 update(time) 讓虛線往目標流動。
  */
+let context = null;
+const texCache = {};
+const cached = (key, make) => (texCache[key] ??= make());
+
+/**
+ * 連續場景（src/stationScene.js）：下一次 buildRoom 蓋的這間在站體裡的狀況。各關的 create 不用改，
+ * 呼叫 create 前先設好，buildRoom 開頭讀掉。
+ * - backdrop：鄰房佈景。不蓋窗外的星空、行星、軌道（目前房間已經有了），不打點光，不畫導引線。
+ * - doors：{ '-1': z, '1': z } 那一側側牆在 z 開一扇側門（null 或沒給就是整面牆）。
+ * - skip：{ '-1': true } 那一側的側牆由隔壁那間蓋（相鄰兩間共用一面牆）。
+ */
+export function setRoomContext(ctx) {
+  context = ctx;
+}
+
 export function buildRoom(scene, opts) {
   const { room, trench, hole, rails = [], props = [] } = opts;
   const [winL, winR] = opts.window;
+  const ctx = context ?? {};
+  context = null;
   const world = new THREE.Group();
   scene.add(world);
 
-  const floor = floorMaps();
-  const wall = wallMaps();
-  const hazard = hazardMap();
+  // 程式畫的貼圖（固定亂數種子，每次都一樣）：蓋好幾間房時共用同一份
+  const floor = cached('floor', floorMaps);
+  const wall = cached('wall', wallMaps);
+  const hazard = cached('hazard', hazardMap);
   const repeat = (tex, x, y) => {
     const t = tex.clone();
     t.repeat.set(x, y);
@@ -394,10 +412,18 @@ export function buildRoom(scene, opts) {
     world.add(kick);
   }
 
-  // 側牆（低矮，讓鏡頭看得進來），上緣金黃扶手
+  // 側牆（低矮，讓鏡頭看得進來），上緣金黃扶手；連續場景時有側門的那一側留門口、加門框
   for (const s of [-1, 1]) {
-    world.add(box(0.2, 1.0, depth, wallMat(depth, 1.0), s * (room.halfWidth + 0.1), 0.5, 0));
-    world.add(cylinderAlongZ(0.045, depth, gold, s * (room.halfWidth + 0.1), 1.05, 0));
+    if (ctx.skip?.[s]) continue;
+    const x = s * (room.halfWidth + 0.1);
+    const dz = ctx.doors?.[s] ?? null;
+    const segs = dz == null ? [[-depth / 2, depth / 2]] : [[-depth / 2, dz - SIDE_DOOR / 2], [dz + SIDE_DOOR / 2, depth / 2]];
+    for (const [z0, z1] of segs) {
+      if (z1 - z0 < 0.01) continue;
+      world.add(box(0.2, 1.0, z1 - z0, wallMat(z1 - z0, 1.0), x, 0.5, (z0 + z1) / 2));
+      world.add(cylinderAlongZ(0.045, z1 - z0, gold, x, 1.05, (z0 + z1) / 2));
+    }
+    if (dz != null) world.add(sideDoor(x, dz, darkSteel, steel, hazard));
   }
 
   // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地
@@ -421,8 +447,8 @@ export function buildRoom(scene, opts) {
     lamp.position.set(x, y, z + 0.2);
     world.add(lamp);
   }
-  for (const [x, zz] of opts.lights ?? []) {
-    // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區
+  for (const [x, zz] of ctx.backdrop ? [] : opts.lights ?? []) {
+    // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區（鄰房佈景不打，免得燈太多）
     const light = new THREE.PointLight('#ffad55', 7, 7, 1.6);
     light.position.set(x, 2.1, zz);
     world.add(light);
@@ -441,8 +467,9 @@ export function buildRoom(scene, opts) {
   // 雜物：鋼製貨箱
   for (const p of props) world.add(crate(p, steel, darkSteel, hazard));
 
-  // ---- 窗外：星空、行星、軌道與列車 ----
-  world.add(stars());
+  // ---- 窗外：星空、行星、軌道與列車（鄰房佈景不蓋，看目前房間的） ----
+  const outside = ctx.backdrop ? new THREE.Group() : world;
+  outside.add(stars());
   // 行星放低、偏左，舷窗只看得到它右上方的一段弧，右上角留給星空。
   // 陽光從右後方照過來：右側一道亮邊，往左漸暗到背光面
   const sunDir = new THREE.Vector3(0.9, 0.15, -0.45).normalize();
@@ -462,13 +489,13 @@ export function buildRoom(scene, opts) {
     }),
   );
   atmo.position.copy(planet.position);
-  world.add(planet, atmo);
+  outside.add(planet, atmo);
 
   // 軌道比月台低，從探索鏡頭才看得到列車停在舷窗後方
   const TRACK_Y = -0.7;
   const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
   rail.castShadow = false;
-  world.add(rail);
+  outside.add(rail);
   const train = new THREE.Group();
   train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
   for (let i = 0; i < 4; i++) {
@@ -477,10 +504,10 @@ export function buildRoom(scene, opts) {
   train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
-  world.add(train);
+  outside.add(train);
 
   const guide = guidePath();
-  world.add(guide.group);
+  if (!ctx.backdrop) world.add(guide.group);
 
   return {
     group: world,
@@ -556,6 +583,24 @@ function guidePath() {
 }
 
 // ---------- 小零件 ----------
+
+const SIDE_DOOR = 1.3; // 側門寬（和 station.js 的 DOOR.width 一樣）
+
+/** 側牆上的側門：兩根門柱、上方門楣和青色門燈、地上一條警示斜紋門檻。門口是空的（沒有門板）。 */
+function sideDoor(x, z, dark, steel, hazard) {
+  const g = new THREE.Group();
+  const H = 2.3;
+  for (const s of [-1, 1]) g.add(box(0.3, H, 0.16, dark, x, H / 2, z + s * (SIDE_DOOR / 2 + 0.08)));
+  g.add(box(0.3, 0.2, SIDE_DOOR + 0.32, steel, x, H + 0.1, z));
+  g.add(box(0.06, 0.06, 0.5, mat('#62f3eb', { emissive: '#62f3eb', emissiveIntensity: 0.8 }), x, H - 0.05, z));
+  const sill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.4, SIDE_DOOR).rotateX(-Math.PI / 2),
+    mat('#ffffff', { map: hazard, roughness: 0.7 }),
+  );
+  sill.position.set(x, 0.004, z);
+  g.add(sill);
+  return g;
+}
 
 function shadowed(m) {
   m.castShadow = m.receiveShadow = true;

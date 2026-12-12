@@ -3,7 +3,7 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
+  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, sideRooms, doorBetween, pickDoorZ, DOOR, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
 } from '../src/station.js';
 
 // 從關卡清單的 import 讀出已經做好的關卡（不載入 three.js）
@@ -89,4 +89,32 @@ it('艙段：每一欄剛好屬於一個艙段；轉軌站從外壁甲板經艙�
   assert.equal(levelBefore('service'), null);
   assert.equal(levelBefore('hatch'), '3-4');
   assert.equal(levelBefore('4-1'), '4-1');
+});
+
+it('連續場景：同層左右鄰房不跨艙段；每一扇側門都找得到兩邊都站得下的位置', async () => {
+  assert.deepEqual(sideRooms('1-2'), { '-1': '1-1', '1': '1-3' });
+  assert.deepEqual(sideRooms('1-1'), { '-1': 'service', '1': '1-2' });
+  assert.equal(sideRooms('1-3')['1'], null); // 主艙右端，旁邊的 4-3 在另一個艙段
+  assert.equal(sideRooms('4-3')['-1'], null);
+  assert.ok(doorBetween('1-2', '1-1'));
+  assert.equal(doorBetween('machine', 'service'), null);
+  assert.equal(doorBetween('1-3', '1-4'), null); // 換層是升降平台，不是側門
+  for (const l of LINKS.filter((x) => x.kind === 'door')) {
+    const a = roomById(l.from), b = roomById(l.to);
+    assert.equal(a.deck, b.deck);
+    const [left, right] = a.col < b.col ? [a, b] : [b, a];
+    const lay = async (r) => (r.level && !r.planned ? import(`../src/levels/${r.id}/layout.js`) : null);
+    const [La, Lb] = await Promise.all([lay(left), lay(right)]);
+    const free = (L, x) => (L ? (z) => L.walkable(x, z) : () => true);
+    const z = pickDoorZ(free(La, DOOR.inside), free(Lb, -DOOR.inside));
+    assert.ok(z != null, `${left.id} | ${right.id} 找不到側門位置`);
+    if (La) assert.ok(La.walkable(DOOR.inside, z));
+    if (Lb) assert.ok(Lb.walkable(-DOOR.inside, z));
+  }
+});
+
+it('側門位置：從前面往後找第一個兩邊都站得下的 z', () => {
+  assert.equal(pickDoorZ(() => true, () => true), 2.2);
+  assert.equal(pickDoorZ((z) => z < 1, (z) => z < 0), -0.25); // 門口前後各留 0.2
+  assert.equal(pickDoorZ(() => false, () => true), null);
 });

@@ -8,6 +8,7 @@ import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone } from './station.js';
 import { createStationMap } from './stationMap.js';
+import { createStationScene } from './stationScene.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -147,6 +148,8 @@ let action = null;
 let workBlend = 0;
 const assets = {};
 let loading = false;
+// 從側門走到隔壁那一關的過場：{ stage: 'out'（走到門口）| 'swap'（換關中）| 'in'（走進新房間）, side, z, index }
+let transit = null;
 
 // ---------- 輸入 ----------
 const keys = new Set();
@@ -158,10 +161,15 @@ addEventListener('keydown', (e) => {
     if ((k === 'escape' || k === 'm') && !stationMap.busy) stationMap.close();
     return;
   }
-  if (k === 'm' && !e.repeat && !loading) {
-    openStationMap();
+  if (station.overview.isOpen) {
+    if ((k === 'escape' || k === 'm') && !e.repeat) closeOverview();
     return;
   }
+  if (k === 'm' && !e.repeat && !loading && !transit) {
+    openOverview();
+    return;
+  }
+  if (transit) return;
   if (MOVE.includes(k)) {
     keys.add(k);
     e.preventDefault();
@@ -189,7 +197,7 @@ const raycaster = new THREE.Raycaster();
 // 按下後幾乎沒移動就放開算「點擊」：左鍵做 E 的動作、右鍵做 Q（量電）；有拖曳就只是轉視角
 let press = null;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!ctl || ctl.state.done) return;
+  if (!ctl || ctl.state.done || transit || station.overview.isOpen) return;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, e.clientY];
   press = { x: e.clientX, y: e.clientY, button: e.button, moved: 0 };
@@ -220,7 +228,7 @@ canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerleave', () => pointer.set(9, 9));
 canvas.addEventListener('wheel', (e) => {
-  if (!ctl || ctl.state.done) return;
+  if (!ctl || ctl.state.done || transit || station.overview.isOpen) return;
   view.dist = THREE.MathUtils.clamp(view.dist * (1 + Math.sign(e.deltaY) * 0.1), ...LIMITS.dist);
   e.preventDefault();
 }, { passive: false });
@@ -242,7 +250,7 @@ function currentActions() {
 }
 
 function interact(key) {
-  if (!ctl || ctl.state.done || action) return;
+  if (!ctl || ctl.state.done || action || transit) return;
   if (key === 'e' && ctl.exitPrompt(robot)) {
     ctl.exit();
     return;
@@ -320,7 +328,7 @@ function chooseSpot(ids, hit) {
 }
 
 // 還在走路途中（還沒開始動手）可以改點別的地方
-const canClick = () => ctl && !ctl.state.done && !loading && (!action || action.phase === 'approach');
+const canClick = () => ctl && !ctl.state.done && !loading && !transit && !station.overview.isOpen && (!action || action.phase === 'approach');
 
 /** 左鍵（'e'）／右鍵（'q'）點擊：走到對應的定點再做動作；做不到就說明原因。點地板就走過去。 */
 function clickAt(key) {
@@ -434,7 +442,11 @@ function actionPose() {
 // ---------- 關卡切換 ----------
 $('reset').onclick = $('again').onclick = () => reset();
 $('next').onclick = () => travelTo(levelIndex + 1);
-$('map').onclick = () => openStationMap();
+$('map').onclick = () => (station.overview.isOpen ? closeOverview() : openOverview());
+$('plan-map').onclick = () => {
+  closeOverview();
+  openStationMap();
+};
 
 // ---------- 站點圖與過關進度 ----------
 const store = (() => {
@@ -458,9 +470,76 @@ function openStationMap() {
   stationMap.open({ current: LEVELS[levelIndex]?.id, done: progress });
 }
 
+// ---------- 連續場景：鄰房佈景、側門過場、站體總覽 ----------
+const station = createStationScene(scene, {
+  levels: LEVELS,
+  assets,
+  loadModels: (names) => loadModelNames(names),
+  progress: () => progress,
+});
+
+function openOverview() {
+  if (!ctl || loading || transit) return;
+  keys.clear();
+  action = action?.phase === 'work' ? action : null;
+  robot.goal = action ? robot.goal : null;
+  robot.path = action ? robot.path : [];
+  $('tooltip').hidden = true;
+  $('overview-bar').hidden = false;
+  station.overview.open((id) => {
+    closeOverview();
+    const i = LEVELS.findIndex((l) => l.id === id);
+    if (i !== levelIndex) loadLevel(i);
+  });
+}
+
+function closeOverview() {
+  station.overview.close();
+  $('overview-bar').hidden = true;
+}
+
+/**
+ * 過關後走到隔壁那一關：機器人走出側門，跨過門檻那一格把下一間換成新的原點
+ * （機器人和鏡頭一起平移一間房的距離，畫面不跳），再走進新房間站到起點。
+ */
+function walkThrough(index, door) {
+  const { side, z } = door;
+  const inside = { x: side * station.DOOR.inside, z };
+  const path = findPath(robot, inside, ctl.walkable, () => true);
+  if (!path) return false;
+  $('done').hidden = true;
+  keys.clear();
+  action = null;
+  transit = { stage: 'out', side, z, index };
+  robot.goal = path.shift();
+  robot.path = [...path, { x: side * station.DOOR.x, z }];
+  loadModels(LEVELS[index]); // 先載（通常鄰房已經載過）
+  return true;
+}
+
+async function updateTransit() {
+  if (!transit || robot.goal || robot.path.length) return;
+  if (transit.stage === 'out') {
+    transit.stage = 'swap';
+    const { side, z, index } = transit;
+    await loadLevel(index, { arrive: { side, z } });
+    // 從門口走進來，再走到這一關的起點
+    const entry = { x: -side * station.DOOR.inside, z };
+    const path = findPath(entry, ctl.start, ctl.walkable, () => true) ?? [];
+    robot.goal = entry;
+    robot.path = path;
+    transit.stage = 'in';
+    return;
+  }
+  if (transit.stage === 'in') transit = null;
+}
+
 /** 過關後按「下一關」：站點圖上沿路線走到下一間，再載入。 */
 async function travelTo(index) {
-  if (loading || !LEVELS[index]) return;
+  if (loading || transit || !LEVELS[index]) return;
+  // 同一層隔壁、有側門：直接走過去
+  const door = station.doorTo(LEVELS[levelIndex].id, LEVELS[index].id);
+  if (door && walkThrough(index, door)) return;
   $('done').hidden = true;
   keys.clear();
   await Promise.all([stationMap.travel(LEVELS[levelIndex].id, LEVELS[index].id, progress), loadModels(LEVELS[index])]);
@@ -485,14 +564,17 @@ function reset() {
   keys.clear();
 }
 
-async function loadLevel(index) {
+/** arrive：從側門走進來（{ side, z }）——機器人放在門口，鏡頭跟著平移，不重設視角。 */
+async function loadLevel(index, { arrive = null } = {}) {
   if (loading || !LEVELS[index]) return;
   loading = true;
-  $('loading').hidden = false;
+  if (!arrive) $('loading').hidden = false;
   const def = LEVELS[index];
   await loadModels(def);
+  station.clear();
   ctl?.dispose();
   levelIndex = index;
+  station.prepareActive(def.id);
   ctl = def.create(scene, assets);
   // 介面文字
   document.title = `軌道維修日誌 · ${def.id} ${def.title}`;
@@ -511,17 +593,28 @@ async function loadLevel(index) {
   const url = new URL(location.href);
   url.searchParams.set('level', def.id);
   history.replaceState(null, '', url);
-  Object.assign(view, VIEW_START);
+  if (!arrive) Object.assign(view, VIEW_START);
   reset();
+  if (arrive) {
+    // 新房間在原點：機器人在進來的那扇門口，鏡頭往回平移一間（之後再平滑跟上）
+    Object.assign(robot, { x: -arrive.side * station.DOOR.x, z: arrive.z, heading: (arrive.side * Math.PI) / 2 });
+    camPos.x -= arrive.side * station.DOOR.x * 2;
+    camTarget.x -= arrive.side * station.DOOR.x * 2;
+  }
+  station.showNeighbors(def.id);
   $('loading').hidden = true;
   loading = false;
 }
 
 /** 先把這一關的模型載好（已經載過的跳過）；過關走路線動畫時可以同時載。 */
 async function loadModels(def) {
-  const missing = def.models.filter((n) => !assets[n]);
-  const loaded = await Promise.all(missing.map(loadModel));
-  missing.forEach((n, i) => (assets[n] = loaded[i]));
+  await loadModelNames(def.models);
+}
+
+const pendingModels = {};
+async function loadModelNames(names) {
+  // 同一個模型同時被要兩次（鄰房和下一關）時只載一次
+  await Promise.all(names.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = m)))));
 }
 
 // ---------- 每一格 ----------
@@ -539,7 +632,7 @@ function moveRobot(dt) {
     }
     return;
   }
-  if (action || ctl.state.done) return;
+  if (action || ctl.state.done || transit || station.overview.isOpen) return;
   const down = (a, b) => keys.has(a) || keys.has(b);
   const ix = Number(down('arrowright', 'd')) - Number(down('arrowleft', 'a'));
   const iz = Number(down('arrowdown', 's')) - Number(down('arrowup', 'w'));
@@ -576,6 +669,17 @@ let viewShift = 0;
 let workZoom = 0.45; // 維修區拉近多少（關卡可以在 focus 指定，平滑過渡）
 
 function updateCamera(dt) {
+  if (station.overview.isOpen) {
+    // 站體總覽：正面稍微俯視，整座站放得進畫面
+    const { target, dist } = station.overview.view(innerWidth / innerHeight);
+    const kk = 1 - Math.exp(-dt * 4);
+    camTarget.lerp(target, kk);
+    camPos.lerp(wantPos.set(target.x, target.y + Math.sin(0.3) * dist, target.z + Math.cos(0.3) * dist), kk);
+    camera.position.copy(camPos);
+    camera.lookAt(camTarget);
+    camera.clearViewOffset();
+    return;
+  }
   const k = 1 - Math.exp(-dt * 5);
   // 斜俯視，輕微跟隨機器人；在維修區時拉近到維修的設備
   const focus = ctl.focus(robot);
@@ -608,7 +712,7 @@ function updateCamera(dt) {
 let pointedCache = null, pointedAt = 0, hoverAction = null;
 const lastPointer = new THREE.Vector2(9, 9);
 function hover() {
-  if (drag || ctl.state.done) {
+  if (drag || ctl.state.done || transit || station.overview.isOpen) {
     ctl.hover(null);
     $('tooltip').hidden = true;
     return;
@@ -708,7 +812,7 @@ function updateUI(acts) {
   }
   setText(actEl, actText);
   actEl.classList.toggle('muted', muted);
-  placeLabel(actEl, robot.x, 1.75, robot.z, !!actText);
+  placeLabel(actEl, robot.x, 1.75, robot.z, !!actText && !transit && !station.overview.isOpen);
 
   // 各關的地標標籤
   for (const l of ctl.labels(robot)) {
@@ -730,6 +834,7 @@ function updateUI(acts) {
     if (el.className !== cls) el.className = cls;
     placeLabel(el, ...l.at, l.show);
   }
+  if (station.overview.isOpen) station.overview.place(placeLabel);
   fadeUnderTooltip();
 
   if (ctl.finished && $('done').hidden && !stationMap.isOpen) {
@@ -757,6 +862,8 @@ function frame(now) {
   if (ctl && !loading) {
     moveRobot(dt);
     updateAction(dt);
+    updateTransit();
+    station.update(dt, now / 1000);
     ctl.robot.position.set(robot.x, ctl.robotY?.(robot) ?? 0, robot.z);
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();
@@ -781,6 +888,7 @@ async function start() {
     window.__orbital = {
       get state() { return ctl.state; },
       get action() { return action; },
+      get transit() { return transit; },
       get busy() { return ctl.busy; },
       get level() { return ctl; },
       loadLevel,

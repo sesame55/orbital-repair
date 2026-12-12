@@ -157,3 +157,15 @@ kbd {
 @media (max-width: 760px) {
   .repairing .keys { display: none; }
 }
+
+/* 站體總覽（M）：只留房間標籤，關卡的標籤和維修面板收起來 */
+#overview-bar {
+  position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 5;
+  display: flex; gap: 12px; align-items: center; padding: 6px 8px 6px 14px;
+  background: #0b141bdd; border: 1px solid #3d5563; border-radius: 10px; color: var(--muted); font-size: 0.85rem;
+}
+#overview-bar[hidden] { display: none; }
+body.overview #labels .label:not(.ov) { display: none !important; }
+body.overview #repair, body.overview .objective { display: none; }
+.label.ov { font-size: 0.8rem; }
+.label.ov.current { color: var(--amber, #ffb84d); border-color: #ffb84d; }

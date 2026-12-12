@@ -150,6 +150,37 @@ export function linkInto(id) {
   return LINKS.find((l) => l.to === id) ?? null;
 }
 
+// ---------- 連續場景：同一層左右相鄰的房間 ----------
+
+/** 同一層、同一個艙段裡左右相鄰的房間：{ '-1': 左邊那間, '1': 右邊那間 }（沒有是 null）。 */
+export function sideRooms(id) {
+  const r = roomById(id);
+  if (!r) return { '-1': null, '1': null };
+  const m = moduleOf(r);
+  const at = (col) => (col < m.cols[0] || col > m.cols[1] ? null : ROOMS.find((o) => o.deck === r.deck && o.col === col) ?? null);
+  return { '-1': at(r.col - 1)?.id ?? null, '1': at(r.col + 1)?.id ?? null };
+}
+
+/** 兩間相鄰房間之間有沒有側門（同一層的 door 通道，哪個方向都算）。 */
+export function doorBetween(a, b) {
+  return LINKS.find((l) => l.kind === 'door' && ((l.from === a && l.to === b) || (l.from === b && l.to === a))) ?? null;
+}
+
+export const DOOR = { width: 1.3, x: 6.0, inside: 5.1 }; // 側門寬、側牆中心 x、門內側站的位置 |x|
+
+/**
+ * 側門開在側牆的哪個 z：左房間在 x +inside、右房間在 x −inside 都要站得下，門口前後各留 margin。
+ * 照概念圖，門靠前方走道，所以從前面（z 大）往後找。freeLeft／freeRight：(z) => 站不站得下。
+ */
+export function pickDoorZ(freeLeft, freeRight, { from = 2.2, to = -2.2, margin = 0.2 } = {}) {
+  const ok = (z) => [z - margin, z, z + margin].every((q) => freeLeft(q) && freeRight(q));
+  for (let z = from; z >= to - 1e-9; z -= 0.05) {
+    const zz = Math.round(z * 100) / 100;
+    if (ok(zz)) return zz;
+  }
+  return null;
+}
+
 // ---------- 過關進度（存在瀏覽器的 localStorage） ----------
 
 export const PROGRESS_KEY = 'orbital-repair.progress';

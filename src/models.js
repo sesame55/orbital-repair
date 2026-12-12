@@ -36,6 +36,7 @@ export const MODEL_NODES = {
   'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
   'rotor-sync': ['rotor-frame', 'rotor-w', 'rotor-e', 'chalk-w', 'chalk-e', 'clutch-w', 'clutch-e', 'wheel-w', 'wheel-e', 'sleeve-w', 'sleeve-e', 'phase-meter', 'meter-needle', 'meter-lamp', 'sync-console', 'trial-button', 'trial-lamp', 'couple-lever', 'lever-arm', 'lever-lamp'],
   'clutch-pack': ['clutch-housing', 'pack-shaft', 'pack-lamp', 'layer-1', 'layer-2', 'layer-3', 'layer-4', 'layer-5', 'parts-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'rack-hook-8', 'scrap-bin', 'bin-drop', 'clutch-cover', 'pressure-plate', 'friction-disc', 'steel-plate'],
+  'station-backdrops': ['generator', 'generator-rotor', 'generator-lamp', 'charge-pad', 'pad-lamp', 'charger-kiosk', 'charger-screen', 'service-door', 'service-door-lamp', 'battery-cabinet', 'cabinet-lamp'],
 };
 
 const PLACEHOLDERS = {
@@ -64,6 +65,7 @@ const PLACEHOLDERS = {
   'wall-harness': wallHarnessPlaceholder,
   'rotor-sync': rotorSyncPlaceholder,
   'clutch-pack': clutchPackPlaceholder,
+  'station-backdrops': stationBackdropsPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -1248,5 +1250,38 @@ export function clutchPackPlaceholder() {
   [cover, plate, friction, steelPlate].forEach((m, i) => m.position.set(9 + i * 0.8, 1, 0));
 
   root.add(housing, rack, bin, cover, plate, friction, steelPlate);
+  return root;
+}
+
+export function stationBackdropsPlaceholder() {
+  // 背景房間的佈景（規格 026）。根節點：generator（原點底面中心，沿 X 3.2 長）、charge-pad（原點頂面中心）、
+  // charger-kiosk、service-door（原點門口底面中心）、battery-cabinet（原點底面中心）。
+  const root = new THREE.Group();
+  const body = mat(C.teal), trim = mat(C.graphite), copper = mat(C.copper, { metalness: 0.8, roughness: 0.35 });
+  const cylX = (r, len, m) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 24).rotateZ(Math.PI / 2), m);
+  const lamp = (name, w, h, x, y, z) => {
+    const l = named(name, box(w, h, 0.03, lampMat()));
+    l.position.set(x, y, z);
+    return l;
+  };
+  const rotor = named('generator-rotor', cylX(0.5, 1.2, copper));
+  rotor.position.y = 0.85;
+  const generator = named('generator',
+    box(3.2, 0.2, 1.5, trim, 0, 0.1, 0),
+    box(0.9, 1.5, 1.3, body, -1.1, 0.85, 0), box(0.9, 1.5, 1.3, body, 1.1, 0.85, 0),
+    rotor, lamp('generator-lamp', 0.4, 0.08, -1.1, 1.45, 0.66));
+  generator.position.x = -6;
+  const pad = named('charge-pad', box(1.2, 0.06, 1.2, trim, 0, -0.03, 0));
+  const padLamp = named('pad-lamp', box(1.24, 0.02, 1.24, lampMat()));
+  padLamp.position.y = -0.04;
+  pad.add(padLamp);
+  pad.position.x = -2;
+  const kiosk = named('charger-kiosk', box(0.55, 1.3, 0.45, body, 0, 0.65, 0), lamp('charger-screen', 0.3, 0.22, 0, 1.0, 0.235));
+  kiosk.position.x = 0;
+  const door = named('service-door', box(1.4, 2.2, 0.1, trim, 0, 1.1, 0), box(1.0, 1.9, 0.12, mat('#4a5257'), 0, 0.95, 0.02), lamp('service-door-lamp', 0.5, 0.08, 0, 2.1, 0.07));
+  door.position.x = 2;
+  const cabinet = named('battery-cabinet', box(0.8, 1.8, 0.6, mat('#5a646b'), 0, 0.9, 0), lamp('cabinet-lamp', 0.4, 0.4, 0, 1.35, 0.31));
+  cabinet.position.x = 4;
+  root.add(generator, pad, kiosk, door, cabinet);
   return root;
 }
