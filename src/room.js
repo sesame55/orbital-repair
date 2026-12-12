@@ -50,14 +50,14 @@ function floorMaps() {
   const S = 512, tile = S / 2;
   const draw = (bump) => (g) => {
     const rand = rng(7);
-    g.fillStyle = bump ? '#808080' : '#5a636a';
+    g.fillStyle = bump ? '#808080' : '#4a5258';
     g.fillRect(0, 0, S, S);
     for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
       const x0 = tx * tile, y0 = ty * tile;
       if (!bump) {
         // 每塊鋼板色調略有不同
         const v = Math.floor(rand() * 14) - 7;
-        g.fillStyle = `rgb(${88 + v},${97 + v},${104 + v})`;
+        g.fillStyle = `rgb(${72 + v},${80 + v},${86 + v})`;
         g.fillRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
         // 倒角：上左亮、下右暗
         g.fillStyle = 'rgba(150,160,165,0.35)';
