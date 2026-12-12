@@ -1,0 +1,67 @@
+// 站點結構：每一關在剖面上都有位置，路線一間接一間相鄰，進度存得起來也讀得回來。
+import { test as it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  ROOMS, LINKS, COLS, DECKS, roomById, adjacent, roomsBetween, routePoints, worldOffset, loadProgress, markDone, PROGRESS_KEY,
+} from '../src/station.js';
+
+// 從關卡清單的 import 讀出已經做好的關卡（不載入 three.js）
+const levelIds = [...readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8').matchAll(/from '\.\/(\d-\d)\/index\.js'/g)].map((m) => m[1]);
+
+it('做好的每一關都在站點圖上，而且不是「企劃中」', () => {
+  assert.ok(levelIds.length >= 10);
+  for (const id of levelIds) {
+    const r = roomById(id);
+    assert.ok(r?.level, `${id} 不在站點圖上`);
+    assert.ok(!r.planned, `${id} 已經做好了，不該標成企劃中`);
+  }
+});
+
+it('每格最多一間房，都在剖面範圍內', () => {
+  const seen = new Set();
+  for (const r of ROOMS) {
+    assert.ok(r.col >= 0 && r.col < COLS, r.id);
+    assert.ok(DECKS.some((d) => d.id === r.deck), r.id);
+    const key = `${r.deck}:${r.col}`;
+    assert.ok(!seen.has(key), `${key} 有兩間房`);
+    seen.add(key);
+  }
+});
+
+it('路線照關卡順序一間接一間，每段都是相鄰的兩間', () => {
+  for (let i = 1; i < LINKS.length; i++) assert.equal(LINKS[i].from, LINKS[i - 1].to);
+  for (const l of LINKS) assert.ok(adjacent(l.from, l.to), `${l.from} → ${l.to} 不相鄰`);
+  const order = roomsBetween('service', LINKS.at(-1).to).filter((id) => roomById(id).level && !roomById(id).planned);
+  assert.deepEqual(order, levelIds);
+});
+
+it('地圖路線：同層左右走、換層垂直走', () => {
+  const pts = routePoints('1-2', '2-1');
+  assert.equal(pts.length, 4); // 1-2 → 1-3 → 上樓到 1-4 → 2-1
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i].x === pts[i - 1].x || pts[i].y === pts[i - 1].y);
+  assert.equal(routePoints('2-1', '1-2'), null);
+});
+
+it('連續場景的偏移：相鄰兩間差 12 m，上下層差 4 m', () => {
+  const a = worldOffset('1-1'), b = worldOffset('1-2'), up = worldOffset('1-4'), low = worldOffset('1-3');
+  assert.equal(b.x - a.x, 12);
+  assert.equal(up.y - low.y, 4);
+  assert.equal(up.x, low.x);
+});
+
+it('過關進度：存進去讀得回來，壞掉的資料和不存在的關卡會略過', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.deepEqual(loadProgress(storage), []);
+  markDone(storage, '1-1');
+  markDone(storage, '1-1');
+  markDone(storage, 'service');
+  assert.deepEqual(markDone(storage, '1-2'), ['1-1', '1-2']);
+  assert.deepEqual(loadProgress(storage), ['1-1', '1-2']);
+  mem.set(PROGRESS_KEY, '{壞掉');
+  assert.deepEqual(loadProgress(storage), []);
+  mem.set(PROGRESS_KEY, '["9-9","2-1"]');
+  assert.deepEqual(loadProgress(storage), ['2-1']);
+  assert.deepEqual(loadProgress(null), []);
+});

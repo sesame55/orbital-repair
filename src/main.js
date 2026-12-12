@@ -6,6 +6,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { loadModel } from './models.js';
 import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
+import { loadProgress, markDone } from './station.js';
+import { createStationMap } from './stationMap.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -151,6 +153,15 @@ const keys = new Set();
 const MOVE = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  // 站點圖開著時，遊戲不收按鍵（M 或 Esc 關掉）
+  if (stationMap.isOpen) {
+    if ((k === 'escape' || k === 'm') && !stationMap.busy) stationMap.close();
+    return;
+  }
+  if (k === 'm' && !e.repeat && !loading) {
+    openStationMap();
+    return;
+  }
   if (MOVE.includes(k)) {
     keys.add(k);
     e.preventDefault();
@@ -422,7 +433,47 @@ function actionPose() {
 
 // ---------- 關卡切換 ----------
 $('reset').onclick = $('again').onclick = () => reset();
-$('next').onclick = () => loadLevel(levelIndex + 1);
+$('next').onclick = () => travelTo(levelIndex + 1);
+$('map').onclick = () => openStationMap();
+
+// ---------- 站點圖與過關進度 ----------
+const store = (() => {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+})();
+let progress = loadProgress(store);
+const stationMap = createStationMap(LEVELS, {
+  onPick(id) {
+    stationMap.close();
+    const i = LEVELS.findIndex((l) => l.id === id);
+    if (i !== levelIndex) loadLevel(i);
+  },
+});
+
+function openStationMap() {
+  keys.clear();
+  stationMap.open({ current: LEVELS[levelIndex]?.id, done: progress });
+}
+
+/** 過關後按「下一關」：站點圖上沿路線走到下一間，再載入。 */
+async function travelTo(index) {
+  if (loading || !LEVELS[index]) return;
+  $('done').hidden = true;
+  keys.clear();
+  await Promise.all([stationMap.travel(LEVELS[levelIndex].id, LEVELS[index].id, progress), loadModels(LEVELS[index])]);
+  await loadLevel(index);
+  stationMap.close();
+}
+
+function refreshLevelOptions() {
+  for (const [i, opt] of [...$('level').options].entries()) {
+    const l = LEVELS[i];
+    opt.textContent = `${progress.includes(l.id) ? '✓ ' : ''}${l.id} ${l.title}`;
+  }
+}
 $('level').onchange = (e) => loadLevel(Number(e.target.value));
 
 function reset() {
@@ -439,9 +490,7 @@ async function loadLevel(index) {
   loading = true;
   $('loading').hidden = false;
   const def = LEVELS[index];
-  const missing = def.models.filter((n) => !assets[n]);
-  const loaded = await Promise.all(missing.map(loadModel));
-  missing.forEach((n, i) => (assets[n] = loaded[i]));
+  await loadModels(def);
   ctl?.dispose();
   levelIndex = index;
   ctl = def.create(scene, assets);
@@ -466,6 +515,13 @@ async function loadLevel(index) {
   reset();
   $('loading').hidden = true;
   loading = false;
+}
+
+/** 先把這一關的模型載好（已經載過的跳過）；過關走路線動畫時可以同時載。 */
+async function loadModels(def) {
+  const missing = def.models.filter((n) => !assets[n]);
+  const loaded = await Promise.all(missing.map(loadModel));
+  missing.forEach((n, i) => (assets[n] = loaded[i]));
 }
 
 // ---------- 每一格 ----------
@@ -671,7 +727,14 @@ function updateUI(acts) {
   }
   fadeUnderTooltip();
 
-  if (ctl.finished && $('done').hidden) $('done').hidden = false;
+  if (ctl.finished && $('done').hidden && !stationMap.isOpen) {
+    $('done').hidden = false;
+    const id = LEVELS[levelIndex].id;
+    if (!progress.includes(id)) {
+      progress = markDone(store, id);
+      refreshLevelOptions();
+    }
+  }
 }
 
 function resize() {
@@ -706,6 +769,7 @@ function frame(now) {
 async function start() {
   resize();
   $('level').replaceChildren(...LEVELS.map((l, i) => new Option(`${l.id} ${l.title}`, String(i))));
+  refreshLevelOptions();
   const wanted = new URL(location.href).searchParams.get('level');
   const index = Math.max(0, LEVELS.findIndex((l) => l.id === wanted));
   if (import.meta.env.DEV) {

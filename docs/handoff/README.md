@@ -16,7 +16,7 @@ Claude 負責網頁遊戲程式，Codex 負責 Blender 模型與 `.glb`。這個
 每做一個模型（新做或修改），開工前依序讀完：
 
 1. 這份 `docs/handoff/README.md`：流程、美術方向、共通慣例、交付要求。
-2. `docs/handoff/reference/concept-art.png`：設定圖，**外觀以它為準**。規格的「外觀參考」會指出要對照哪一格。
+2. `docs/handoff/reference/concept-art.png`：設定圖，**外觀以它為準**。規格的「外觀參考」會指出要對照哪一格。站體外殼和房間之間怎麼接，另外看 `station-layout.md` 和剖面參考圖 `reference/station-layout-1-1-to-2-3.png`。
 3. 該模型的規格 `docs/handoff/specs/NNN-<名稱>.md`：尺寸、節點、原點、驗收動作。
 4. `docs/handoff/feedback/` 裡同編號的所有回饋檔（如果有），由舊到新讀，後面的覆蓋前面的。
 5. 規格裡提到的其他規格。例如會和線圈互動的模型（003、004）要對照 `specs/001-control-box.md` 的線圈尺寸與原點。

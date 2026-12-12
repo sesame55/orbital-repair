@@ -109,6 +109,40 @@ kbd {
 }
 .done-buttons { display: flex; gap: 10px; justify-content: center; }
 
+/* 站點圖：汐環剖面地圖 */
+#station {
+  position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(ellipse at 70% 20%, #1b2a4acc, #050a12f2 70%);
+}
+.station-card {
+  width: min(1000px, 100%); max-height: 100%; overflow: auto; padding: 20px 24px; display: grid; gap: 12px;
+  background: #0b1720f2; border: 1px solid #597986; border-radius: 14px; box-shadow: 0 20px 90px #000b;
+}
+.station-head { display: flex; justify-content: space-between; align-items: start; }
+.station-svg svg { width: 100%; height: auto; display: block; }
+.station-note { color: var(--muted); font-size: 0.9rem; min-height: 1.4em; }
+#station .hull { fill: #1a252d; stroke: #b8673a; stroke-width: 3; }
+#station .deck-name { fill: var(--muted); font-size: 13px; dominant-baseline: middle; }
+#station .route { fill: none; stroke: #75ede733; stroke-width: 4; stroke-dasharray: 6 8; stroke-linejoin: round; }
+#station .route.lit { stroke: #75ede7aa; stroke-dasharray: none; }
+#station .room rect { fill: #24323b; stroke: #3d5563; stroke-width: 2; }
+#station .room text { fill: var(--muted); font-size: 14px; }
+#station .room .room-id { font-size: 20px; font-weight: 700; fill: var(--ink); }
+#station .room .room-check { font-size: 18px; fill: var(--cyan); }
+#station .room.decor rect { fill: #182229; stroke: #2a3a44; }
+#station .room.decor text { fill: #6f8793; }
+#station .room.planned rect { fill: none; stroke: #3d5563; stroke-dasharray: 5 5; }
+#station .room.planned text { fill: #6f8793; }
+#station .room.done rect { fill: #173338; stroke: var(--cyan); }
+#station .room.current rect { fill: #3a2c12; stroke: var(--amber); stroke-width: 3; }
+#station .room.next rect { fill: #173338; stroke: var(--cyan); stroke-width: 3; animation: station-pulse 1s ease-in-out infinite alternate; }
+#station .room[role="button"] { cursor: pointer; }
+#station .room[role="button"]:hover rect, #station .room[role="button"]:focus-visible rect { stroke: var(--cyan); stroke-width: 3; }
+#station .room[role="button"]:focus { outline: none; }
+#station .walker { fill: #efae48; stroke: #261800; stroke-width: 3; }
+@keyframes station-pulse { from { stroke-opacity: 0.35; } to { stroke-opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #station .room.next rect { animation: none; } }
+
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; background: #081018; color: var(--muted);
 }
