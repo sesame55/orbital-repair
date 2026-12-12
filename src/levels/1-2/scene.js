@@ -1,7 +1,7 @@
 // 關卡 1-2 的可操作設備：配電櫃、零件匣、兩台推車、閘門開關、月台閘門與馬達箱、機器人。
 // 畫面只讀 state，不改 state；動畫只是把 state 的變化演出來。
 import * as THREE from 'three';
-import { box, mat, ownMaterials, setEmissive, setLight } from '../../models.js';
+import { box, mat, ownMaterials, pickPlane, setEmissive, setLight } from '../../models.js';
 import { createRobot, createCarrier, ease } from '../../robot.js';
 import { CABINET, GATE, SWITCH, SPARE_CART, BIN_CART } from './layout.js';
 
@@ -32,6 +32,8 @@ export function createLevel(scene, assets) {
   const gate = assets['platform-gate'].root.clone(true);
   gate.position.set(GATE.x, 0, GATE.z);
   group.add(gate);
+  // 門開著時點開口（看得到月台的那一塊）也算點出口
+  gate.add(pickPlane(GATE.holeW, GATE.holeH, 0, GATE.holeH / 2, 0.02));
   gate.updateMatrixWorld(true);
   const leaves = [[gate.getObjectByName('gate-left'), -1], [gate.getObjectByName('gate-right'), 1]];
   const leafBase = leaves.map(([leaf]) => leaf.position.x);
