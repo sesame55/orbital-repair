@@ -1,7 +1,7 @@
 // 關卡 2-2 的可操作設備：輸送帶（皮帶、驅動輪、從動輪、兩支調整螺絲）、貨箱、試運轉控制台、機器人。
 // 畫面只讀 state，不改 state；動畫只是把 state 的變化演出來。
 import * as THREE from 'three';
-import { ownMaterials, setLight } from '../../models.js';
+import { ownMaterials, pickBox, setLight } from '../../models.js';
 import { createRobot, ease } from '../../robot.js';
 import { BELT, CONSOLE } from './layout.js';
 import { tensionOk } from './state.js';
@@ -81,6 +81,14 @@ export function createLevel(scene, assets) {
   const idler = node('idler-roller');
   const screws = { F: node('adjuster-front'), B: node('adjuster-back') };
   const lamp = node('belt-lamp');
+  // 螺絲頭連同固定座、馬達端各一塊看不見的點擊區：從正面點也會走到對的定點
+  // （只看輸送帶整台時，正面一律算「皮帶前」）。座標是輸送帶模型自己的座標。
+  const pick = {
+    F: pickBox(0.5, 0.3, 0.26, BELT.x1 + 0.25, 0.77, BELT.screwZ),
+    B: pickBox(0.5, 0.3, 0.26, BELT.x1 + 0.25, 0.77, -BELT.screwZ),
+    ruler: pickBox(0.55, 0.6, 1.0, (BELT.frameX0 + BELT.x0) / 2, 0.6, 0),
+  };
+  belt.add(pick.F, pick.B, pick.ruler);
   ownMaterials(surface);
   ownMaterials(lamp);
   // 皮帶表面：模型有貼圖就捲它，沒有就換一張橫紋貼圖
@@ -145,10 +153,9 @@ export function createLevel(scene, assets) {
     robot: bot.root,
     pickables: [],
     targets: [
-      // 螺絲頭、驅動輪從正面點也要走到對的定點（只看輸送帶整台時，正面一律算「皮帶前」）
-      { object: screws.F, spots: ['adjF'] },
-      { object: screws.B, spots: ['adjB'] },
-      { object: node('drive-roller'), spots: ['ruler'] },
+      { object: pick.F, spots: ['adjF'] },
+      { object: pick.B, spots: ['adjB'] },
+      { object: pick.ruler, spots: ['ruler'] },
       { object: belt, spots: ['adjF', 'adjB', 'belt', 'ruler'] },
       { object: sw, spots: ['console'] },
     ],

@@ -126,6 +126,17 @@ export function box(w, h, d, material, x = 0, y = 0, z = 0) {
   return m;
 }
 
+/** 看不見但點得到的方塊：把一小區（例如螺絲和它的固定座）整塊當成同一個點擊目標。 */
+export function pickBox(w, h, d, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
+  );
+  m.position.set(x, y, z);
+  m.name = 'pick-box';
+  return m;
+}
+
 /** 看不見但點得到的平面（例如打開的閘門開口），讓滑鼠點那一塊也算點到它的父物件。 */
 export function pickPlane(w, h, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(
