@@ -1,83 +1,311 @@
 // 七號月台的環境：月台、維修溝、牆與舷窗、行星、星空、窗外軌道和列車。
 // 可操作的設備（控制箱、平台、機器人、推車、艙門）不在這裡，見 level.js。
+// 美術方向：暗色工業風（docs/handoff/reference/concept-art.png）——舊化鋼板、
+// 青灰烤漆牆板、黃黑警示斜紋、金黃護欄、銅管、橘黃暖光燈。
 import * as THREE from 'three';
 import { box, mat } from './models.js';
-import { ROOM, TRENCH, EXIT } from './layout.js';
+import { ROOM, TRENCH, EXIT, RAILS, PROPS } from './layout.js';
 
-function floorTexture() {
+// ---------- 程式產生的舊化貼圖（固定亂數種子，每次看起來一樣） ----------
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+function canvasTex(size, draw, { srgb = true } = {}) {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#5a6f7d';
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#3d505c';
-  g.lineWidth = 4;
-  g.strokeRect(2, 2, 124, 124);
-  g.fillStyle = '#6a7f8c';
-  g.fillRect(10, 10, 108, 3);
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
+
+/** 髒污、刮痕：在 color 圖上疊半透明斑點與細線。 */
+function grime(g, size, rand, { spots = 60, scratches = 40, dark = 'rgba(10,12,14,', light = 'rgba(190,200,205,' } = {}) {
+  for (let i = 0; i < spots; i++) {
+    const x = rand() * size, y = rand() * size, r = 6 + rand() * size * 0.12;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `${dark}${0.08 + rand() * 0.18})`);
+    grad.addColorStop(1, `${dark}0)`);
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < scratches; i++) {
+    const x = rand() * size, y = rand() * size, a = rand() * Math.PI, l = 6 + rand() * 30;
+    g.strokeStyle = `${light}${0.08 + rand() * 0.2})`;
+    g.lineWidth = 0.6 + rand();
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+}
+
+/** 月台地板：一張貼圖 = 2 × 2 塊鋼板，接縫、倒角亮邊、四角鉚釘、磨亮的走道。 */
+function floorMaps() {
+  const S = 512, tile = S / 2;
+  const draw = (bump) => (g) => {
+    const rand = rng(7);
+    g.fillStyle = bump ? '#808080' : '#3f474d';
+    g.fillRect(0, 0, S, S);
+    for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+      const x0 = tx * tile, y0 = ty * tile;
+      if (!bump) {
+        // 每塊鋼板色調略有不同
+        const v = Math.floor(rand() * 14) - 7;
+        g.fillStyle = `rgb(${63 + v},${71 + v},${77 + v})`;
+        g.fillRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
+        // 倒角：上左亮、下右暗
+        g.fillStyle = 'rgba(150,160,165,0.35)';
+        g.fillRect(x0 + 4, y0 + 4, tile - 8, 3);
+        g.fillRect(x0 + 4, y0 + 4, 3, tile - 8);
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect(x0 + 4, y0 + tile - 7, tile - 8, 3);
+        g.fillRect(x0 + tile - 7, y0 + 4, 3, tile - 8);
+      } else {
+        g.fillStyle = '#a0a0a0';
+        g.fillRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
+      }
+      // 接縫
+      g.fillStyle = bump ? '#202020' : '#15191c';
+      g.fillRect(x0, y0, tile, 4);
+      g.fillRect(x0, y0, 4, tile);
+      // 鉚釘
+      for (const [cx, cy] of [[16, 16], [tile - 16, 16], [16, tile - 16], [tile - 16, tile - 16]]) {
+        g.fillStyle = bump ? '#ffffff' : '#7c858a';
+        g.beginPath();
+        g.arc(x0 + cx, y0 + cy, 5, 0, Math.PI * 2);
+        g.fill();
+        if (!bump) {
+          g.fillStyle = 'rgba(0,0,0,0.45)';
+          g.beginPath();
+          g.arc(x0 + cx + 1.5, y0 + cy + 1.5, 5, 0, Math.PI * 0.9);
+          g.fill();
+        }
+      }
+      // 花紋鋼的止滑紋
+      g.strokeStyle = bump ? 'rgba(255,255,255,0.5)' : 'rgba(120,130,135,0.18)';
+      g.lineWidth = 3;
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+        const cx = x0 + 34 + i * 23, cy = y0 + 34 + j * 23;
+        const a = (i + j) % 2 ? Math.PI / 4 : -Math.PI / 4;
+        g.beginPath();
+        g.moveTo(cx - Math.cos(a) * 6, cy - Math.sin(a) * 6);
+        g.lineTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6);
+        g.stroke();
+      }
+    }
+    if (!bump) grime(g, S, rand, { spots: 90, scratches: 120 });
+  };
+  return { map: canvasTex(S, draw(false)), bumpMap: canvasTex(S, draw(true), { srgb: false }) };
+}
+
+/** 牆板：一張貼圖 = 一片 1.2 m 寬的青灰烤漆鋼板，邊緣掉漆、鉚釘、下方髒污。 */
+function wallMaps() {
+  const S = 512;
+  const draw = (bump) => (g) => {
+    const rand = rng(21);
+    g.fillStyle = bump ? '#909090' : '#33484c';
+    g.fillRect(0, 0, S, S);
+    // 接縫（左右兩邊）與中間的橫向加強條
+    g.fillStyle = bump ? '#202020' : '#141c1e';
+    g.fillRect(0, 0, 6, S);
+    g.fillRect(S - 6, 0, 6, S);
+    g.fillStyle = bump ? '#c0c0c0' : '#2c3e42';
+    g.fillRect(6, S * 0.46, S - 12, 26);
+    if (!bump) {
+      g.fillStyle = 'rgba(160,180,180,0.25)';
+      g.fillRect(6, S * 0.46, S - 12, 3);
+      // 下方往上漸淡的髒污
+      const grad = g.createLinearGradient(0, S, 0, S * 0.55);
+      grad.addColorStop(0, 'rgba(15,12,8,0.55)');
+      grad.addColorStop(1, 'rgba(15,12,8,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, S, S);
+      // 邊緣掉漆露出金屬
+      for (let i = 0; i < 70; i++) {
+        const side = rand() < 0.5 ? 6 + rand() * 18 : S - 24 + rand() * 18;
+        const y = rand() * S;
+        g.fillStyle = `rgba(150,150,140,${0.25 + rand() * 0.35})`;
+        g.beginPath();
+        g.ellipse(side, y, 2 + rand() * 6, 2 + rand() * 10, rand() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // 鉚釘
+    for (const x of [18, S - 18]) for (let i = 0; i < 8; i++) {
+      g.fillStyle = bump ? '#ffffff' : '#56686a';
+      g.beginPath();
+      g.arc(x, 20 + i * 67, 5, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (!bump) grime(g, S, rand, { spots: 40, scratches: 60 });
+  };
+  return { map: canvasTex(S, draw(false)), bumpMap: canvasTex(S, draw(true), { srgb: false }) };
+}
+
+/** 黃黑警示斜紋，邊緣磨損。 */
+function hazardMap() {
+  return canvasTex(256, (g, S) => {
+    const rand = rng(5);
+    g.fillStyle = '#16181a';
+    g.fillRect(0, 0, S, S);
+    g.fillStyle = '#e0aa22';
+    for (let i = -2; i < 4; i++) {
+      g.beginPath();
+      g.moveTo(i * 128, 0);
+      g.lineTo(i * 128 + 64, 0);
+      g.lineTo(i * 128 + 64 + S, S);
+      g.lineTo(i * 128 + S, S);
+      g.closePath();
+      g.fill();
+    }
+    grime(g, S, rand, { spots: 30, scratches: 50, light: 'rgba(40,40,40,' });
+  });
+}
+
+// ---------- 場景 ----------
 
 export function buildWorld(scene) {
   const world = new THREE.Group();
   scene.add(world);
-  const tex = floorTexture();
+
+  const floor = floorMaps();
+  const wall = wallMaps();
+  const hazard = hazardMap();
+  const repeat = (tex, x, y) => {
+    const t = tex.clone();
+    t.repeat.set(x, y);
+    t.needsUpdate = true;
+    return t;
+  };
+  const floorMat = (w, d) => mat('#ffffff', {
+    map: repeat(floor.map, w / 1.5, d / 1.5), bumpMap: repeat(floor.bumpMap, w / 1.5, d / 1.5), bumpScale: 1.2,
+    roughness: 0.72, metalness: 0.45,
+  });
+  const wallMat = (w, h) => mat('#ffffff', {
+    map: repeat(wall.map, w / 1.2, h / 2.9), bumpMap: repeat(wall.bumpMap, w / 1.2, h / 2.9), bumpScale: 1.5,
+    roughness: 0.62, metalness: 0.35,
+  });
+  const steel = mat('#4a5257', { roughness: 0.5, metalness: 0.7 });
+  const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });
+  const gold = mat('#d9a326', { roughness: 0.38, metalness: 0.65 });
+  const copper = mat('#a0603a', { roughness: 0.4, metalness: 0.8 });
+  const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.6 * k });
 
   // 月台地板（左右兩塊），中間是維修溝。
   const slabW = ROOM.halfWidth - TRENCH.halfWidth;
+  const depth = 6.2;
   for (const s of [-1, 1]) {
-    const t = tex.clone();
-    t.repeat.set(slabW / 0.75, 6.2 / 0.75);
-    t.needsUpdate = true;
-    const slab = box(slabW, 0.75, 6.2, mat('#ffffff', { map: t, roughness: 0.8 }), s * (TRENCH.halfWidth + slabW / 2), -0.375, 0);
+    const cx = s * (TRENCH.halfWidth + slabW / 2);
+    const slab = box(slabW, 0.75, depth, floorMat(slabW, depth), cx, -0.375, 0);
     world.add(slab);
-    // 溝邊的警示條
-    for (let i = 0; i < 8; i++) {
-      world.add(box(0.12, 0.02, 0.35, mat('#d89d47'), s * (TRENCH.halfWidth + 0.1), 0.01, -2.6 + i * 0.75));
+    // 溝邊：黃黑警示斜紋和青色光條
+    const stripe = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.22, depth),
+      mat('#ffffff', { map: repeat(hazard, 1, depth / 0.22 / 1.4), roughness: 0.7, metalness: 0.2 }),
+    );
+    stripe.rotation.x = -Math.PI / 2;
+    stripe.position.set(s * (TRENCH.halfWidth + 0.11), 0.003, 0);
+    stripe.receiveShadow = true;
+    world.add(stripe);
+    world.add(box(0.05, 0.06, depth, mat('#3bd6e0', { emissive: '#1fb7c4', emissiveIntensity: 1.2 }), s * (TRENCH.halfWidth - 0.02), -0.12, 0));
+    // 溝壁：深色鋼板、支撐肋、銅管
+    const wallX = s * (TRENCH.halfWidth - 0.01);
+    for (let i = 0; i < 7; i++) {
+      world.add(box(0.06, TRENCH.depth - 0.15, 0.08, darkSteel, wallX - s * 0.03, -0.45, -2.8 + i * 0.93));
     }
-    world.add(box(0.06, 0.1, 6.2, mat('#3b7f88', { emissive: '#1d4a50' }), s * TRENCH.halfWidth, -0.36, 0));
+    world.add(cylinderAlongZ(0.05, depth, copper, wallX - s * 0.09, -0.52, 0));
+    world.add(cylinderAlongZ(0.035, depth, steel, wallX - s * 0.08, -0.36, 0));
   }
   // 溝底與導引燈
-  world.add(box(TRENCH.halfWidth * 2, 0.1, 6.2, mat('#0d1c26'), 0, -TRENCH.depth - 0.05, 0));
+  world.add(box(TRENCH.halfWidth * 2, 0.1, depth, darkSteel, 0, -TRENCH.depth - 0.05, 0));
   for (let i = 0; i < 6; i++) {
-    world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b7f90', emissiveIntensity: 0.8 }), 0, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
+    world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b9fb0', emissiveIntensity: 0.9 }), 0, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
   }
 
-  // 後牆：左段是長舷窗，右段是艙門。
-  const wall = mat('#d9d4ba', { roughness: 0.7 });
-  const trim = mat('#263c4c');
+  // 地板排水格柵
+  for (const [x, z] of [[-1.9, 2.3], [2.4, 0.9], [-4.6, -2.55]]) world.add(grate(x, z, darkSteel));
+
+  // ---- 後牆：左段是長舷窗，右段是艙門 ----
   const winL = -ROOM.halfWidth, winR = 3.45;
   const z = ROOM.backZ;
-  world.add(box(winR - winL, 0.9, 0.3, wall, (winL + winR) / 2, 0.45, z));
-  world.add(box(winR - winL, 0.55, 0.3, wall, (winL + winR) / 2, 2.6, z));
-  for (const x of [winL + 0.12, -1.43, 2.05, winR - 0.05]) world.add(box(0.24, 1.6, 0.32, wall, x, 1.6, z));
-  world.add(box(winR - winL, 0.08, 0.36, trim, (winL + winR) / 2, 0.92, z));
-  world.add(box(winR - winL, 0.08, 0.36, trim, (winL + winR) / 2, 2.32, z));
+  const H = 2.88;
+  const wallBox = (x0, x1, y0, y1, dz = 0) => {
+    if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
+    world.add(box(x1 - x0, y1 - y0, 0.3, wallMat(x1 - x0, y1 - y0), (x0 + x1) / 2, (y0 + y1) / 2, z + dz));
+  };
+  wallBox(winL, winR, 0, 0.9);
+  wallBox(winL, winR, 2.32, H);
+  // 舷窗窗框：粗鋼柱、上下框、螺栓
+  for (const x of [winL + 0.14, -1.43, 2.05, winR - 0.07]) {
+    world.add(box(0.28, 1.5, 0.34, darkSteel, x, 1.61, z));
+    for (const y of [1.0, 2.22]) world.add(box(0.36, 0.1, 0.38, steel, x, y, z + 0.02));
+  }
+  world.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 0.92, z + 0.02));
+  world.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 2.3, z + 0.02));
   // 艙門那段牆：挖出門洞，門框和通道由艙門模型補上（見 level.js）
   const holeL = EXIT.x - EXIT.holeW / 2, holeR = EXIT.x + EXIT.holeW / 2;
-  const segment = (x0, x1, y0, y1) => {
-    if (x1 - x0 > 0.001 && y1 - y0 > 0.001) world.add(box(x1 - x0, y1 - y0, 0.3, wall, (x0 + x1) / 2, (y0 + y1) / 2, z - 0.02));
-  };
-  segment(winR, holeL, 0, 2.88);
-  segment(holeR, ROOM.halfWidth, 0, 2.88);
-  segment(holeL, holeR, EXIT.holeH, 2.88);
-  // 側牆（低矮，讓鏡頭看得進來）
-  for (const s of [-1, 1]) world.add(box(0.2, 1.0, 6.2, wall, s * (ROOM.halfWidth + 0.1), 0.5, 0));
+  wallBox(winR, holeL, 0, H, -0.02);
+  wallBox(holeR, ROOM.halfWidth, 0, H, -0.02);
+  wallBox(holeL, holeR, EXIT.holeH, H, -0.02);
+  // 牆腳警示斜紋
+  const kick = new THREE.Mesh(new THREE.PlaneGeometry(winR - winL, 0.22), mat('#ffffff', { map: repeat(hazard, (winR - winL) / 0.6, 1), roughness: 0.7 }));
+  kick.position.set((winL + winR) / 2, 0.13, z + 0.152);
+  world.add(kick);
 
-  // 艙門前的止滑條（艙門本身見 level.js）
-  for (let i = 0; i < 4; i++) {
-    world.add(box(1.2, 0.015, 0.08, mat('#657985'), EXIT.x, 0.008, EXIT.doorZ + 0.6 + i * 0.17));
+  // 側牆（低矮，讓鏡頭看得進來），上緣金黃扶手
+  for (const s of [-1, 1]) {
+    world.add(box(0.2, 1.0, depth, wallMat(depth, 1.0), s * (ROOM.halfWidth + 0.1), 0.5, 0));
+    world.add(cylinderAlongZ(0.045, depth, gold, s * (ROOM.halfWidth + 0.1), 1.05, 0));
   }
 
-  // 天花板支架與吊燈
-  world.add(box(ROOM.halfWidth * 2, 0.24, 0.24, trim, 0, 3.0, z + 0.2));
-  for (const x of [-3.5, 0, 3.5]) world.add(box(1.2, 0.08, 0.1, mat('#ffe2b0', { emissive: '#ffd18a', emissiveIntensity: 0.8 }), x, 2.82, z + 0.3));
+  // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地
+  const pipeY = 2.6, pipeZ = z + 0.28;
+  world.add(cylinderAlongX(0.075, winR - winL - 0.4, copper, (winL + winR) / 2 - 0.1, pipeY, pipeZ));
+  world.add(cylinderAlongX(0.05, winR - winL - 0.4, steel, (winL + winR) / 2 - 0.1, pipeY + 0.2, pipeZ - 0.02));
+  for (const x of [winL + 0.35, winR - 0.55]) {
+    world.add(cylinderY(0.075, pipeY, copper, x, pipeY / 2, pipeZ));
+    world.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), copper).translateX(x).translateY(pipeY).translateZ(pipeZ));
+    world.add(box(0.26, 0.12, 0.2, darkSteel, x, 0.06, pipeZ));
+  }
+  for (let x = winL + 1.0; x < winR - 0.5; x += 1.3) world.add(box(0.06, 0.34, 0.1, darkSteel, x, pipeY + 0.08, pipeZ - 0.06));
+  // 壓力錶
+  world.add(gauge(winR - 0.55, 1.45, pipeZ + 0.02));
 
-  // 窗外：星空、行星、軌道與列車
+  // 牆燈：橘黃暖光燈箱，旁邊打點光
+  for (const [x, y] of [[-4.6, 1.95], [0.25, 1.95], [winR + 0.25, 2.0], [ROOM.halfWidth - 0.35, 2.0]]) {
+    const lamp = new THREE.Group();
+    lamp.add(box(0.36, 0.2, 0.08, darkSteel, 0, 0, 0));
+    lamp.add(box(0.28, 0.12, 0.05, warm(), 0, 0, 0.05));
+    lamp.position.set(x, y, z + 0.2);
+    world.add(lamp);
+  }
+  for (const [x, zz] of [[-3.6, -2.2], [0.3, -2.3], [4.2, -1.9]]) {
+    const light = new THREE.PointLight('#ffad55', 5, 6, 1.6);
+    light.position.set(x, 2.1, zz);
+    world.add(light);
+  }
+
+  // 天花板樑與吊燈
+  world.add(box(ROOM.halfWidth * 2, 0.24, 0.28, darkSteel, 0, 3.0, z + 0.2));
+  for (const x of [-3.5, 0, 3.5]) {
+    world.add(box(1.2, 0.1, 0.16, darkSteel, x, 2.86, z + 0.32));
+    world.add(box(1.1, 0.04, 0.1, warm(0.7), x, 2.8, z + 0.32));
+  }
+
+  // 護欄：維修溝兩側（平台通道留空）、月台前緣
+  for (const r of RAILS) world.add(railing(r, gold, darkSteel));
+
+  // 雜物：鋼製貨箱
+  for (const p of PROPS) world.add(crate(p, steel, darkSteel, hazard));
+
+  // ---- 窗外：星空、行星、軌道與列車 ----
   world.add(stars());
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(30, 64, 32),
@@ -93,15 +321,15 @@ export function buildWorld(scene) {
 
   // 軌道比月台低，從探索鏡頭才看得到列車停在舷窗後方
   const TRACK_Y = -0.7;
-  const rail = box(60, 0.12, 0.3, mat('#3d505c', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
+  const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
   rail.castShadow = false;
   world.add(rail);
   const train = new THREE.Group();
-  train.add(box(3.4, 0.8, 1.1, mat('#d9d4ba'), 0, 1.05, 0));
+  train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
   for (let i = 0; i < 4; i++) {
     train.add(box(0.5, 0.25, 0.04, mat('#62f3eb', { emissive: '#62f3eb' }), -1.1 + i * 0.72, 1.2, 0.56));
   }
-  train.add(box(3.4, 0.08, 1.12, mat('#ffb84d'), 0, 0.68, 0));
+  train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
   world.add(train);
@@ -114,6 +342,99 @@ export function buildWorld(scene) {
       train.position.x = -30;
     },
   };
+}
+
+// ---------- 小零件 ----------
+
+function shadowed(m) {
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function cylinderAlongZ(r, len, material, x, y, z) {
+  const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16), material));
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z);
+  return m;
+}
+
+function cylinderAlongX(r, len, material, x, y, z) {
+  const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16), material));
+  m.rotation.z = Math.PI / 2;
+  m.position.set(x, y, z);
+  return m;
+}
+
+function cylinderY(r, len, material, x, y, z) {
+  const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16), material));
+  m.position.set(x, y, z);
+  return m;
+}
+
+/** 護欄：r = { x0, z0, x1, z1 }，沿直線每隔約 1 m 一根立柱，上下兩道橫桿。 */
+function railing({ x0, z0, x1, z1 }, gold, base) {
+  const g = new THREE.Group();
+  const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+  const n = Math.max(1, Math.round(len / 1.0));
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (dx * i) / n, z = z0 + (dz * i) / n;
+    g.add(cylinderY(0.035, 0.72, gold, x, 0.36, z));
+    g.add(box(0.12, 0.03, 0.12, base, x, 0.015, z));
+  }
+  for (const y of [0.72, 0.38]) {
+    const bar = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 12), gold));
+    bar.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    bar.rotation.set(Math.PI / 2, 0, 0);
+    // 先躺平成沿 Z，再繞 Y 轉到線段方向
+    const holder = new THREE.Group();
+    holder.position.copy(bar.position);
+    bar.position.set(0, 0, 0);
+    holder.rotation.y = Math.atan2(dx, dz);
+    holder.add(bar);
+    g.add(holder);
+  }
+  return g;
+}
+
+function crate({ x, z, halfX, halfZ, h }, steel, dark, hazard) {
+  const g = new THREE.Group();
+  const w = halfX * 2, d = halfZ * 2;
+  g.add(box(w, h, d, mat('#5b6468', { roughness: 0.55, metalness: 0.55 }), 0, h / 2, 0));
+  // 邊角包鐵
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(0.06, h + 0.01, 0.06, dark, sx * (halfX - 0.02), h / 2, sz * (halfZ - 0.02)));
+  for (const y of [0.03, h - 0.03]) {
+    g.add(box(w + 0.01, 0.05, 0.05, dark, 0, y, halfZ - 0.02));
+    g.add(box(w + 0.01, 0.05, 0.05, dark, 0, y, -halfZ + 0.02));
+  }
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, 0.12), mat('#ffffff', { map: hazard, roughness: 0.7 }));
+  label.position.set(0, h * 0.35, halfZ + 0.002);
+  g.add(label);
+  g.add(box(w * 0.3, 0.04, 0.05, steel, 0, h * 0.7, halfZ + 0.02));
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function grate(x, z, dark) {
+  const g = new THREE.Group();
+  g.add(box(0.7, 0.012, 0.5, mat('#0b0e10', { roughness: 0.9 }), 0, 0.004, 0));
+  for (let i = 0; i < 8; i++) g.add(box(0.035, 0.016, 0.44, dark, -0.3 + i * 0.086, 0.01, 0));
+  g.add(box(0.74, 0.02, 0.04, dark, 0, 0.01, 0.25));
+  g.add(box(0.74, 0.02, 0.04, dark, 0, 0.01, -0.25));
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function gauge(x, y, z) {
+  const g = new THREE.Group();
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 24), mat('#b08a3a', { metalness: 0.8, roughness: 0.35 }));
+  rim.rotation.x = Math.PI / 2;
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), mat('#efe6cf', { roughness: 0.6 }));
+  face.position.z = 0.027;
+  const needle = box(0.012, 0.09, 0.005, mat('#b02a20'), 0.02, 0.025, 0.03);
+  needle.rotation.z = -0.7;
+  g.add(rim, face, needle);
+  g.position.set(x, y, z);
+  return g;
 }
 
 function stars() {

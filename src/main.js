@@ -18,20 +18,21 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#050b12');
+scene.background = new THREE.Color('#040608');
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
 
-scene.add(new THREE.HemisphereLight('#bfe6ff', '#1a2630', 0.9));
-const sun = new THREE.DirectionalLight('#fff1dc', 2.2);
+// 暗色工業風：環境光壓低，主光偏暖；牆燈的暖色點光在 world.js
+scene.add(new THREE.HemisphereLight('#9fbccc', '#15110d', 0.55));
+const sun = new THREE.DirectionalLight('#ffe0b8', 1.9);
 sun.position.set(-4, 9, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6, near: 1, far: 25 });
 sun.shadow.bias = -0.0005;
 scene.add(sun);
-const planetLight = new THREE.DirectionalLight('#7fd8ff', 0.8);
+const planetLight = new THREE.DirectionalLight('#7fd8ff', 0.6);
 planetLight.position.set(-6, -2, -8);
 scene.add(planetLight);
 
