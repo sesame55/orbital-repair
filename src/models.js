@@ -22,6 +22,8 @@ export const MODEL_NODES = {
   'parts-modules': ['fuse-module', 'relay-module'],
   'guide-rail-lift': ['lift-carriage', 'lift-deck', 'seat-1', 'seat-2', 'seat-3', 'seat-4', 'lift-lamp'],
   'bearing-parts': ['bearing-unit', 'retaining-ring', 'bearing-cover'],
+  'battery-switch-box': ['bay-battery', 'selector-knob', 'lamp-gate', 'lamp-platform', 'charge-1', 'charge-2'],
+  'backup-battery': ['backup-battery'],
 };
 
 const PLACEHOLDERS = {
@@ -36,6 +38,8 @@ const PLACEHOLDERS = {
   'parts-modules': partsModulesPlaceholder,
   'guide-rail-lift': guideRailLiftPlaceholder,
   'bearing-parts': bearingPartsPlaceholder,
+  'battery-switch-box': batterySwitchBoxPlaceholder,
+  'backup-battery': backupBatteryPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -473,5 +477,55 @@ export function bearingPartsPlaceholder() {
     cyl(0.1, 0.055, mat('#1b2a33'), 0.03));
   for (const dx of [-1, 1]) for (const dy of [-1, 1]) cover.add(box(0.04, 0.04, 0.02, steel, dx * 0.17, dy * 0.17, 0.06));
   root.add(bearing, ring, cover);
+  return root;
+}
+
+export function batterySwitchBoxPlaceholder() {
+  // 原點在底面中心；寬 1.6 × 高 1.3 × 深 0.7 m，正面朝 +Z（正面在 z = 0.35）。
+  // 正面左邊電池槽（槽口中心 x = -0.45、高 0.42），右邊切換開關旋鈕（x = 0.45、高 0.85）。
+  const root = new THREE.Group();
+  root.name = 'battery-switch-box';
+  const body = mat(C.teal), trim = mat(C.graphite), dark = mat('#0b1419');
+  root.add(
+    box(1.6, 0.2, 0.7, trim, 0, 0.1, 0), // 底座
+    box(1.6, 0.66, 0.7, body, 0, 0.97, 0), // 上半部
+    box(1.6, 1.3, 0.06, body, 0, 0.65, -0.32), // 背板
+    box(0.1, 0.44, 0.7, body, -0.75, 0.42, 0), // 左側
+    box(0.1, 0.44, 0.7, body, 0.75, 0.42, 0), // 右側
+    box(0.12, 0.44, 0.7, body, -0.12, 0.42, 0), // 隔板
+    box(0.46, 0.36, 0.56, dark, -0.45, 0.42, 0.04), // 電池槽內
+    box(0.52, 0.42, 0.03, trim, -0.45, 0.42, 0.35), // 槽口框
+    box(0.6, 0.44, 0.64, mat('#3a4247', { metalness: 0.5 }), 0.36, 0.42, 0), // 開關下方的機箱
+    box(1.64, 0.05, 0.04, mat(C.yellow), 0, 1.24, 0.36),
+  );
+  const bay = named('bay-battery');
+  bay.position.set(-0.45, 0.42, -0.15);
+  // 切換開關：旋鈕往左是「閘門」、往右是「平台」，朝上是「關」
+  const knob = named('selector-knob',
+    new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 20).rotateX(Math.PI / 2), mat(C.graphite)),
+    box(0.03, 0.12, 0.04, mat(C.cream), 0, 0.05, 0.04));
+  knob.position.set(0.45, 0.85, 0.38);
+  const lamp = (name, x, y) => {
+    const n = named(name, box(0.1, 0.06, 0.02, lampMat()));
+    n.position.set(x, y, 0.36);
+    return n;
+  };
+  root.add(bay, knob,
+    lamp('lamp-gate', 0.25, 1.06), lamp('lamp-platform', 0.65, 1.06),
+    lamp('charge-1', -0.6, 1.06), lamp('charge-2', -0.45, 1.06));
+  return root;
+}
+
+export function backupBatteryPlaceholder() {
+  // 原點在插入端（後端）中心，沿 +Z 延伸 0.5 m；寬 0.44 × 高 0.34（和 009 零件匣同外框）。
+  const root = new THREE.Group();
+  root.name = 'backup-battery-src';
+  const battery = named('backup-battery',
+    box(0.44, 0.34, 0.48, mat('#2b3338', { metalness: 0.4 }), 0, 0, 0.24),
+    box(0.46, 0.08, 0.49, mat(C.yellow), 0, 0.06, 0.24),
+    box(0.46, 0.36, 0.04, mat(C.graphite), 0, 0, 0.5),
+    box(0.06, 0.06, 0.04, mat(C.copper, { metalness: 0.8 }), -0.1, 0, -0.01),
+    box(0.06, 0.06, 0.04, mat(C.copper, { metalness: 0.8 }), 0.1, 0, -0.01));
+  root.add(battery);
   return root;
 }
