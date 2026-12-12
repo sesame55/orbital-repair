@@ -1,5 +1,6 @@
 // 關卡 1-4 的空間配置（公尺，three.js 座標：+Y 朝上，+Z 朝鏡頭）。
-// 和 1-1 一樣中間有維修溝和磁浮平台；左邊是切換箱和充電推車，對岸後牆是閘門（沿用 008）。
+// 和 1-1 一樣中間有維修溝和磁浮平台；右邊是切換箱和充電推車，對岸（左邊）後牆是閘門（沿用 008）。
+// 站體裡 1-4 的下一間 2-1 在左邊（上層往左走），所以閘門在左、靠往 2-1 的側門；右邊是從 1-3 上來的那一側。
 import { HOLD } from '../../robot.js';
 
 export const ROOM = { minX: -5.3, maxX: 5.3, minZ: -2.42, maxZ: 2.62, halfWidth: 5.9, backZ: -3.1, wallZ: -2.95, edgeZ: 3.1 };
@@ -7,20 +8,20 @@ export const TRENCH = { halfWidth: 1.22, depth: 0.75 };
 export const PLATFORM = { halfDepth: 0.75, lowY: -0.55, travel: 0.55 };
 
 // 切換箱（規格 013）：靠後牆，正面左邊電池槽、右邊切換開關
-export const SWITCHBOX = { x: -3.3, z: -2.45, halfW: 0.8, halfD: 0.35 };
+export const SWITCHBOX = { x: 3.3, z: -2.45, halfW: 0.8, halfD: 0.35 };
 // 充電推車（沿用 004）：左格是充電格
-export const CHARGE_CART = { x: -4.85, z: 0.55, halfX: 0.55, halfZ: 0.33 };
-// 閘門（沿用 008）：後牆開口；馬達箱在閘門右邊
-export const GATE = { x: 3.3, z: -2.95, holeW: 2.7, holeH: 2.6 };
+export const CHARGE_CART = { x: 4.85, z: 0.55, halfX: 0.55, halfZ: 0.33 };
+// 閘門（沿用 008）：後牆開口；馬達箱在閘門右邊（模型裡固定在右邊 2.15，所以閘門放 x −4.0，馬達才不會壓到維修溝）
+export const GATE = { x: -4.0, z: -2.95, holeW: 2.7, holeH: 2.6 };
 export const MOTOR = { x: GATE.x + 2.15, z: -2.7, half: 0.3 };
-export const START = { x: -3.0, z: 1.4 };
+export const START = { x: 3.0, z: 1.4 };
 /** 閘門全開後走到這裡按 E 出去。 */
 export const EXIT = { x: GATE.x, z: -2.25 };
 
-export const WINDOW = [-2.2, 1.7];
+export const WINDOW = [-1.3, 2.3];
 // 地上的導引虛線：開場指向切換箱；閘門和平台都到位後指向閘門
 export const GUIDE_BOX = [[START.x, START.z - 0.4], [SWITCHBOX.x, SWITCHBOX.z + 1.3]];
-export const GUIDE_EXIT = [[-2.4, 0], [2.0, 0], [GATE.x, -0.6], [EXIT.x, EXIT.z + 0.4]];
+export const GUIDE_EXIT = [[2.4, 0], [-2.0, 0], [GATE.x, -0.6], [EXIT.x, EXIT.z + 0.4]];
 
 // 護欄：維修溝兩側（平台通道 |z| < RAIL_GAP 留空）與月台前緣
 const RAIL_X = TRENCH.halfWidth + 0.14, RAIL_GAP = 1.0, FRONT_Z = 3.05;
@@ -30,8 +31,8 @@ export const RAILS = [-1, 1].flatMap((s) => [
   { x0: s * RAIL_X, z0: FRONT_Z, x1: s * (ROOM.halfWidth - 0.05), z1: FRONT_Z },
 ]);
 export const PROPS = [
-  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: -5.25, z: -2.15, halfX: 0.32, halfZ: 0.3, h: 0.5 },
+  { x: -5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
+  { x: 5.25, z: -2.15, halfX: 0.32, halfZ: 0.3, h: 0.5 },
 ];
 
 /** 定點：機器人站在 (x, z)、面向 (faceX, faceZ) 時可以按 E。電池槽的站位和 1-2 配電櫃的槽同一套距離。 */

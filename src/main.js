@@ -232,8 +232,11 @@ canvas.addEventListener('wheel', (e) => {
   view.dist = THREE.MathUtils.clamp(view.dist * (1 + Math.sign(e.deltaY) * 0.1), ...LIMITS.dist);
   e.preventDefault();
 }, { passive: false });
-// 雙擊回到預設視角
-canvas.addEventListener('dblclick', () => Object.assign(view, VIEW_START));
+// 雙擊回到預設視角；兩下裡有一下是點設備或地板（有動作）就不算，免得連點道具時鏡頭突然拉回
+let clickActedAt = -1e9;
+canvas.addEventListener('dblclick', () => {
+  if (performance.now() - clickActedAt > 700) Object.assign(view, VIEW_START);
+});
 
 // ---------- 互動 ----------
 /** 目前站的定點上，按 E／Q 會做的事。 */
@@ -396,6 +399,7 @@ function walkThen(act, to) {
     say('走不到那裡');
     return;
   }
+  clickActedAt = performance.now();
   keys.clear();
   action = act;
   robot.goal = path.shift();
@@ -681,8 +685,10 @@ function updateCamera(dt) {
     return;
   }
   const k = 1 - Math.exp(-dt * 5);
-  // 斜俯視，輕微跟隨機器人；在維修區時拉近到維修的設備
-  const focus = ctl.focus(robot);
+  // 斜俯視，輕微跟隨機器人；在維修區時拉近到維修的設備。
+  // 自動走路時看的是目的地：路上經過別的維修區不拉近，走向設備時一出發就平順地拉近
+  const dest = robot.goal && !transit ? robot.path.at(-1) ?? robot.goal : robot;
+  const focus = ctl.focus(dest);
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
   // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著往上看
   wantTarget.set(robot.x * 0.3, (ctl.robotY?.(robot) ?? 0) * 0.6, -0.4 + robot.z * 0.15);

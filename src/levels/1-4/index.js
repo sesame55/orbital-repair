@@ -31,9 +31,9 @@ export default {
       hole: { x: GATE.x, w: GATE.holeW, h: GATE.holeH },
       rails: RAILS,
       props: PROPS,
-      lamps: [[-4.6, 1.95], [-2.6, 2.0], [2.3, 2.0], [GATE.x + 2.15, 2.05]],
-      lights: [[-3.6, -2.2], [0.0, -2.3], [3.6, -1.9]],
-      grates: [[-2.2, 2.3], [2.4, 0.9], [-4.9, -1.9]],
+      lamps: [[4.6, 1.95], [2.6, 2.0], [-2.3, 2.0], [GATE.x + 2.15, 2.05]],
+      lights: [[3.6, -2.2], [0.0, -2.3], [-3.6, -1.9]],
+      grates: [[2.2, 2.3], [-2.4, 0.9], [4.9, -1.9]],
     });
     let state, level, doneT, used;
     let watchT = 0; // 鏡頭還要拉遠看閘門／平台幾秒

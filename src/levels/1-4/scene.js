@@ -81,13 +81,14 @@ export function createLevel(scene, assets) {
   const gateLamp = gate.getObjectByName('gate-lamp');
   ownMaterials(gateLamp);
 
-  // ---- 牆上的線槽：切換箱 → 沿牆往右 → 一條下到溝裡的平台、一條到閘門馬達 ----
+  // ---- 牆上的線槽：切換箱 → 沿牆往閘門那邊 → 一條下到溝裡的平台、一條到閘門馬達 ----
   const tray = mat('#23292d', { metalness: 0.6, roughness: 0.5 });
   const wallZ = GATE.z + 0.12, runY = 2.55;
-  const x0 = SWITCHBOX.x + 0.2, x1 = GATE.x + 2.15;
-  group.add(box(x1 - x0, 0.14, 0.14, tray, (x0 + x1) / 2, runY, wallZ));
+  const toGate = Math.sign(GATE.x - SWITCHBOX.x);
+  const x0 = SWITCHBOX.x + 0.2 * toGate, x1 = GATE.x + 2.15;
+  group.add(box(Math.abs(x1 - x0), 0.14, 0.14, tray, (x0 + x1) / 2, runY, wallZ));
   group.add(box(0.14, runY - 1.3, 0.14, tray, x0, (runY + 1.3) / 2, wallZ));
-  group.add(box(0.14, runY + TRENCH.depth, 0.14, tray, -TRENCH.halfWidth + 0.3, (runY - TRENCH.depth) / 2, wallZ));
+  group.add(box(0.14, runY + TRENCH.depth, 0.14, tray, -toGate * (TRENCH.halfWidth - 0.3), (runY - TRENCH.depth) / 2, wallZ));
   group.add(box(0.14, runY - 1.05, 0.14, tray, x1 + 0.25, (runY + 1.05) / 2, wallZ));
 
   // ---- 機器人 ----
