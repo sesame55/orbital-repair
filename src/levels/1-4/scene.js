@@ -47,7 +47,8 @@ export function createLevel(scene, assets) {
   }
   // 充電格旁的充電座（一個小箱子加線，表示這格會充電）
   const chargerPad = box(0.3, 0.18, 0.12, mat('#23292d', { metalness: 0.5 }), placePos.chargeL.x, 0.67, CHARGE_CART.z - 0.4);
-  const chargerLamp = box(0.14, 0.04, 0.02, mat('#555', { emissive: '#000' }), placePos.chargeL.x, 0.72, CHARGE_CART.z - 0.33);
+  // 充電燈做大一點，充電中的閃爍才看得出來
+  const chargerLamp = box(0.24, 0.07, 0.02, mat('#555', { emissive: '#000' }), placePos.chargeL.x, 0.72, CHARGE_CART.z - 0.33);
   group.add(chargerPad, chargerLamp);
 
   // ---- 備援電池（規格 014） ----
@@ -152,7 +153,12 @@ export function createLevel(scene, assets) {
       // 充電推車：充電中琥珀閃，充飽亮青，空的暗
       const charging = state.at[CHARGER] === 'BAT';
       setLight(chargerLamp, charging && state.charge >= FULL ? CYAN : AMBER, charging ? (state.charge >= FULL ? 1 : 0.3 + 0.7 * blink) : 0.06);
-      for (const [place, lamp] of Object.entries(trayLamps)) setLight(lamp, CYAN, state.at[place] ? 1 : 0.06);
+      // 格位燈：有東西亮青；充電格正在充電時跟著充電燈閃琥珀，不讓青光蓋過去
+      const filling = charging && state.charge < FULL;
+      for (const [place, lamp] of Object.entries(trayLamps)) {
+        if (place === CHARGER && filling) setLight(lamp, AMBER, 0.3 + 0.7 * blink);
+        else setLight(lamp, CYAN, state.at[place] ? 1 : 0.06);
+      }
 
       // 平台：送電時升起、斷電降回溝底；有電亮青，沒電琥珀
       platform.position.y = PLATFORM.lowY + PLATFORM.travel * ease(Math.min(1, state.plat));
@@ -165,8 +171,9 @@ export function createLevel(scene, assets) {
       setLight(gateLamp, state.latched ? CYAN : state.gateMoving ? CYAN : AMBER,
         state.latched ? 1 : state.gateMoving ? 0.4 + 0.6 * blink : 0.45 + 0.35 * blink);
 
-      // 電池：目標或滑鼠指到的發青光
-      setEmissive(battery, battery === hovered || battery === target ? CYAN : '#000000', battery === hovered || battery === target ? 0.35 : 0);
+      // 電池：目標或滑鼠指到的發青光（充電中只在滑鼠指到時微微發光，免得蓋過充電燈）
+      const glow = battery === hovered || (battery === target && !filling);
+      setEmissive(battery, glow ? CYAN : '#000000', glow ? (filling ? 0.12 : 0.35) : 0);
     },
 
     dispose() {

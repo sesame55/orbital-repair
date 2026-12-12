@@ -181,12 +181,13 @@ export function createLevel(scene, assets) {
       // 推車格位燈：有零件亮青，空格暗
       for (const [place, lamp] of Object.entries(trayLamps)) setLight(lamp, CYAN, state.at[place] ? 1 : 0.06);
 
-      // 零件：目標或滑鼠指到的發青光；聽出來磨損的軸承發琥珀光；正在聽的那座發暗青光
+      // 零件：目標或滑鼠指到的發青光；聽出來磨損的軸承（還在座裡時）發琥珀光；正在聽的那座發暗青光。
+      // 軸承是亮面金屬，發光一強泛光就蓋過外型，所以強度壓低；拿在手上時不再閃琥珀。
       for (const [id, m] of Object.entries(parts)) {
         const col = COLUMNS.find((c) => LAYERS.some((l) => state.at[`${c}.${l}`] === id));
-        if (m === hovered || m === target) setEmissive(m, CYAN, 0.35);
-        else if (id === state.found && state.items[id].worn) setEmissive(m, AMBER, 0.3 + 0.25 * blink);
-        else if (col && col === listening) setEmissive(m, CYAN, 0.15 + 0.15 * blink);
+        if (m === hovered || m === target) setEmissive(m, CYAN, 0.16);
+        else if (id === state.found && state.items[id].worn && state.hand !== id) setEmissive(m, AMBER, 0.08 + 0.1 * blink);
+        else if (col && col === listening) setEmissive(m, CYAN, 0.06 + 0.06 * blink);
         else setEmissive(m, '#000000', 0);
       }
     },

@@ -48,6 +48,8 @@ kbd {
 }
 
 .objective {
+  /* 只顯示資訊：點擊穿過去到場景，點到面板底下的設備或地板也有反應 */
+  pointer-events: none;
   position: fixed; left: 22px; bottom: 44px; max-width: min(520px, calc(100vw - 44px));
   padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
 }
@@ -56,6 +58,8 @@ kbd {
 .keys { position: fixed; left: 22px; bottom: 14px; color: var(--muted); font-size: 0.85rem; }
 
 #repair {
+  /* 同上：面板沒有按鈕，維修紀錄會自動捲到最新一筆，點擊穿過去到場景 */
+  pointer-events: none;
   position: fixed; top: 84px; right: 18px; bottom: 18px; width: min(380px, calc(100vw - 36px));
   padding: 16px; overflow: auto; background: var(--panel); border: 1px solid #597986; border-radius: 14px;
   display: flex; flex-direction: column; gap: 12px;
@@ -87,9 +91,11 @@ kbd {
 .label.bad { color: #ff7a5c; }
 .label.dim { color: var(--muted); }
 .label[hidden] { display: none; }
+/* 被滑鼠提示框蓋到的標籤 */
+.label.under-tip { opacity: 0.2; }
 
 #tooltip {
-  position: fixed; pointer-events: none; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem;
+  position: fixed; z-index: 5; pointer-events: none; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem;
   background: #081820ee; border: 1px solid var(--cyan); color: var(--cyan); transform: translate(12px, 12px);
   white-space: pre-line;
 }

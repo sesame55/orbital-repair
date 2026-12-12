@@ -590,6 +590,20 @@ function hover() {
 const setText = (el, text) => el.textContent !== text && (el.textContent = text);
 const project = new THREE.Vector3();
 
+/** 滑鼠提示框蓋到的標籤變淡，兩個疊在一起時才讀得出提示框的字。 */
+function fadeUnderTooltip() {
+  const tip = $('tooltip');
+  const r = tip.hidden ? null : tip.getBoundingClientRect();
+  for (const el of $('labels').children) {
+    let under = false;
+    if (r && !el.hidden) {
+      const b = el.getBoundingClientRect();
+      under = b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
+    }
+    el.classList.toggle('under-tip', under);
+  }
+}
+
 function placeLabel(el, x, y, z, show) {
   el.hidden = !show;
   if (!show) return;
@@ -653,6 +667,7 @@ function updateUI(acts) {
     if (el.className !== cls) el.className = cls;
     placeLabel(el, ...l.at, l.show);
   }
+  fadeUnderTooltip();
 
   if (ctl.finished && $('done').hidden) $('done').hidden = false;
 }
