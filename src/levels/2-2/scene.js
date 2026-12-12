@@ -156,8 +156,8 @@ export function createLevel(scene, assets) {
     },
 
     /** runT：試運轉開始後幾秒（沒在跑是 -1）。 */
-    update(dt, state, { time, pose, reach = 0, press = 0, runT = -1 }) {
-      bot.update(dt, { holding: false, reach, press, antennaColor: state.delivered ? CYAN : AMBER });
+    update(dt, state, { time, pose, reach = 0, press = 0, lift = 0, runT = -1 }) {
+      bot.update(dt, { holding: false, reach, press, lift, antennaColor: state.delivered ? CYAN : AMBER });
       const blink = 0.55 + 0.45 * Math.sin(time * 6);
       const r = state.lastRun;
 

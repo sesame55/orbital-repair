@@ -101,7 +101,7 @@ export default {
       exitPrompt: () => null,
       exit() {},
 
-      update(dt, { time, reach, press }) {
+      update(dt, { time, reach, press, action }) {
         // 試運轉演出：三箱分完就停；全對就完成
         if (runT >= 0) {
           runT += dt;
@@ -114,7 +114,9 @@ export default {
         if (doneT >= 0) doneT += dt;
         room.setGuide(state.delivered || state.runs ? null : GUIDE_CONSOLE);
         room.update(time);
-        level.update(dt, state, { time, reach, press, runT });
+        // 校準盤在 1.0 m，比夾臂高：伸臂時往上抬
+        const lift = action?.kind === 'zero' ? 0.6 : 0;
+        level.update(dt, state, { time, reach, press, lift, runT });
       },
 
       ui(pos) {

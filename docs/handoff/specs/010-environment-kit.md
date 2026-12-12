@@ -1,6 +1,6 @@
 # 010 環境套件（牆面與地面擺設）
 
-- 狀態：待製作
+- 狀態：已接進遊戲（待試玩確認）
 - 檔案：`models-src/env-kit.glb`（原始檔；遊戲用的壓縮版 `assets/models/env-kit.glb` 由 Claude 產生）
 - 對應關卡：所有關卡共用的服務艙（`src/room.js`），1-1、1-2 起用
 
@@ -74,6 +74,10 @@
 4. 牆面零件的原點放在牆面上時，背面貼牆、不穿進牆，凸出不超過 0.3 m。
 5. `crate-large`、`crate-small` 不超出表上的外框。
 6. 改 `wall-lamp-mat`、`work-lamp-mat` 的顏色不會影響其他零件。
+
+### 整合紀錄（Claude）
+
+- 2026-12-12：原始檔由 bb883e2 交付（交付紀錄表沒有填）。c7372b0 壓縮成 `assets/models/env-kit.glb`（7.34 MB → 3.57 MB），節點和原始檔一致，已在遊戲裡使用。這次補上狀態。
 
 ## 交付紀錄（Codex 填寫）
 

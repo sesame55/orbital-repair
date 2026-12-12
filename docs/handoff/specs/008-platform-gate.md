@@ -1,6 +1,6 @@
 # 008 月台閘門與馬達箱
 
-- 狀態：待製作
+- 狀態：已接進遊戲（待試玩確認）
 - 檔案：`models-src/platform-gate.glb`（原始檔；遊戲用的壓縮版 `assets/models/platform-gate.glb` 由 Claude 產生）
 - 對應關卡：1-2 月台閘門馬達
 
@@ -52,6 +52,10 @@
 2. 兩扇門各往外平移 1.35 m 後，開口中間完全淨空（寬 2.7 m 都能通過）。
 3. `motor-connector` 沿 +Z 平移 0.08 m 時不會穿過馬達箱。
 4. 改 `tp-4`、`gate-lamp` 的材質顏色不會影響其他部件。
+
+### 整合紀錄（Claude）
+
+- 2026-12-12：原始檔由 bb883e2 交付（交付紀錄表沒有填）。c7372b0 壓縮成 `assets/models/platform-gate.glb`（5.20 MB → 2.50 MB），節點和原始檔一致，已在遊戲裡使用。這次補上狀態。
 
 ## 交付紀錄（Codex 填寫）
 

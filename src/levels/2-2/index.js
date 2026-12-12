@@ -7,6 +7,7 @@ import {
   SPOTS, walkable, nearestSpot, zoneAt,
 } from './layout.js';
 
+const LIFT = 0.4; // 伸臂抬高（弧度）
 const TIMED = {
   turn: { duration: 0.8, at: 0.5 },
   tension: { duration: 1.4, at: 0.8 },
@@ -93,7 +94,7 @@ export default {
       exitPrompt: () => null,
       exit() {},
 
-      update(dt, { time, pose, reach, press }) {
+      update(dt, { time, pose, reach, press, action }) {
         // 試運轉演出：跑完一輪就停；送到了就完成
         if (runT >= 0) {
           runT += dt;
@@ -106,7 +107,9 @@ export default {
         if (doneT >= 0) doneT += dt;
         room.setGuide(state.delivered || state.runs ? null : GUIDE_CONSOLE);
         room.update(time);
-        level.update(dt, state, { time, pose, reach, press, runT });
+        // 螺絲在 0.77 m、皮帶面 0.85 m，比夾臂高：伸臂時往上抬
+        const lift = action && action.kind !== 'run' ? LIFT : 0;
+        level.update(dt, state, { time, pose, reach, press, lift, runT });
       },
 
       ui(pos) {

@@ -1,6 +1,6 @@
 # 007 配電櫃
 
-- 狀態：待製作
+- 狀態：已接進遊戲（待試玩確認）
 - 檔案：`models-src/power-cabinet.glb`（原始檔；遊戲用的壓縮版 `assets/models/power-cabinet.glb` 由 Claude 產生）
 - 對應關卡：1-2 月台閘門馬達
 
@@ -60,6 +60,10 @@
 3. `bay-relay` 同上。
 4. 改 `tp-1` 的材質顏色不會影響其他部件。
 5. 機器人站在櫃子左側（櫃中心 x − 1.78 m）面向 +X 時，看得到 `tp-1`。
+
+### 整合紀錄（Claude）
+
+- 2026-12-12：原始檔由 bb883e2 交付（交付紀錄表沒有填）。c7372b0 壓縮成 `assets/models/power-cabinet.glb`（4.63 MB → 2.21 MB），節點和原始檔一致，已在遊戲裡使用。這次補上狀態。
 
 ## 交付紀錄（Codex 填寫）
 

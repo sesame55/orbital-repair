@@ -79,12 +79,15 @@ export function createRobot(assets) {
 
   return {
     root,
-    /** holding：手上有東西（或正在搬）；reach：夾臂動作 0–1；press：按按鈕 0–1。 */
-    update(dt, { holding, reach = 0, press = 0, antennaColor }) {
+    /**
+     * holding：手上有東西（或正在搬）；reach：夾臂動作 0–1；press：按按鈕 0–1；
+     * lift：伸臂時往上抬多少（弧度），操作比手高的東西用（例如輸送帶的調整螺絲）。
+     */
+    update(dt, { holding, reach = 0, press = 0, lift = 0, antennaColor }) {
       holdBlend += ((holding ? 1 : 0) - holdBlend) * Math.min(1, dt * 6);
       const d = THREE.MathUtils.clamp(ARM_HOLD * holdBlend + ARM_REACH * reach, 0, ARM_MAX);
       for (const a of arms) {
-        a.arm.rotation.x = a.base - 0.08 * reach;
+        a.arm.rotation.x = a.base - (0.08 + lift) * reach;
         if (a.extend) a.extend.position.z = a.extendBase + d;
         a.stages.forEach((n, k) => n && (n.position.z = a.stageBase[k] + STAGE_RATIO[k] * d));
         if (a.gripper) a.gripper.rotation.y = a.gripBase + a.sign * GRIP_CLOSE * holdBlend;
