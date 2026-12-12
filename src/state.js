@@ -11,7 +11,7 @@ export const SIDE_NAME = { left: '左', right: '右' };
 export const PLACES = ['left', 'right', 'cartL', 'cartR'];
 export const PLACE_NAME = { left: '左插槽', right: '右插槽', cartL: '推車左格', cartR: '推車右格' };
 const isSlot = (place) => SIDES.includes(place);
-/** 備品線圈。找出哪一枚線圈壞了之前，不能從推車上拿它（教學重點是先診斷再換零件）。 */
+/** 備品線圈，已知正常。可以拿來代換測試：換上後正常，就表示原本那枚線圈壞了。 */
 export const SPARE = 'S';
 
 export function createState() {
@@ -39,13 +39,17 @@ const slotsOf = (state) => ({ left: state.at.left, right: state.at.right });
 const config = (slots) => `${slots.left}|${slots.right}`;
 const bothFilled = (state) => SIDES.every((side) => state.at[side]);
 
-/** 在左右兩側都測到失效的線圈，代表故障跟著線圈移動。沒有就回傳 null。 */
+/**
+ * 找出壞掉的線圈：某一側曾經測到正常，代表那個插槽能送電；
+ * 在能送電的插槽上失效的線圈，就是壞的。沒有就回傳 null。
+ * 兩種判斷法都適用：左右對調（壞線圈換到正常的一側仍失效），
+ * 或換上正常的備品（原本失效的一側變正常，表示插槽沒問題）。
+ */
 export function faultyCoil(tests) {
-  const failedOn = {};
-  for (const t of tests) {
-    for (const side of t.fail) (failedOn[t.slots[side]] ??= new Set()).add(side);
-  }
-  return Object.keys(failedOn).find((id) => failedOn[id].size === 2) ?? null;
+  const working = new Set();
+  for (const t of tests) for (const side of SIDES) if (!t.fail.includes(side)) working.add(side);
+  for (const t of tests) for (const side of t.fail) if (working.has(side)) return t.slots[side];
+  return null;
 }
 
 /**
@@ -65,9 +69,6 @@ export function actionAt(state, spot) {
   const name = PLACE_NAME[spot];
   if (!state.hand) {
     if (!here) return { kind: 'take', label: `${name}是空的`, ok: false };
-    if (here === SPARE && !isSlot(spot) && !state.diagnosed) {
-      return { kind: 'take', label: `備品 ${SPARE} 先不能用：還不確定是線圈還是插槽壞了`, ok: false };
-    }
     return { kind: 'take', label: `${isSlot(spot) ? '抽出' : '拿起'}線圈 ${here}（${name}）`, ok: true };
   }
   if (here) return { kind: 'put', label: `${name}已經有線圈 ${here}`, ok: false };
@@ -116,11 +117,15 @@ export function test(state) {
   state.tests.push({ slots, fail });
   for (const side of SIDES) state.lamps[side] = result[side] ? 'ok' : 'fail';
   state.ready = fail.length === 0;
-  if (!state.ready && faultyCoil(state.tests)) state.diagnosed = true;
   state.touched = true;
   state.lastAction = 'test';
   const parts = SIDES.map((side) => `${SIDE_NAME[side]} ${result[side] ? '正常' : '失效'}（線圈 ${slots[side]}）`);
   state.log.push(`送電測試：${parts.join('／')}`);
+  const bad = faultyCoil(state.tests);
+  if (bad && !state.diagnosed) {
+    state.diagnosed = true;
+    state.log.push(`判斷：插槽能正常送電，壞的是線圈 ${bad}。`);
+  }
   return true;
 }
 
@@ -170,7 +175,7 @@ export function repairHint(state) {
     const badSide = SIDES.find((side) => state.at[side] === bad);
     const spareAt = PLACES.find((p) => state.at[p] === SPARE);
     if (badSide && !state.hand) {
-      return `線圈 ${bad} 在左右兩側都失效：故障跟著線圈移動，是這枚線圈壞了。抽出${PLACE_NAME[badSide]}的線圈 ${bad}，放到推車空格，換上備品 ${SPARE}。`;
+      return `線圈 ${bad} 在能正常送電的插槽上失效，是這枚線圈壞了。抽出${PLACE_NAME[badSide]}的線圈 ${bad}，放到推車空格，換上備品 ${SPARE}。`;
     }
     if (state.hand === bad) return `手上是壞掉的線圈 ${bad}。放到推車空格，再把備品 ${SPARE} 插進空的插槽。`;
     if (state.hand && empty) return `${hold}插進${PLACE_NAME[empty]}。`;
@@ -181,21 +186,30 @@ export function repairHint(state) {
     return `線圈 ${bad} 還在插槽裡。抽出它，換上備品 ${SPARE}。`;
   }
 
-  // 測到失效但還不確定是線圈還是插槽：引導玩家把左右線圈對調再測
+  // 測到失效但還不確定是線圈還是插槽：用已知正常的備品代換測試（也可以左右對調）
   const first = state.tests.find((x) => x.fail.length);
   if (first) {
     const failSide = first.fail[0];
-    const target = { left: first.slots.right, right: first.slots.left };
-    const swapped = state.at.left === target.left && state.at.right === target.right;
+    const slot = PLACE_NAME[failSide];
+    const suspect = first.slots[failSide];
+    const why = `換上已知正常的備品 ${SPARE} 再送電：${SIDE_NAME[failSide]}側變正常，就表示插槽沒問題、壞的是線圈 ${suspect}；還是失效，就是${slot}壞了。`;
+    const spareAt = PLACES.find((p) => state.at[p] === SPARE);
     const prev = state.tests.at(-2);
     if (t && prev && config(prev.slots) === t.config) {
-      return `結果和上次一樣，${SIDE_NAME[t.fail[0]]}側失效。同樣的配置再測也分不出來，把線圈 ${target.left} 插進左插槽、線圈 ${target.right} 插進右插槽再測。`;
+      return `結果和上次一樣，${SIDE_NAME[t.fail[0]]}側失效。同樣的配置再測也分不出來。抽出${slot}的線圈 ${suspect}，${why}`;
     }
-    if (swapped && !state.hand && !t) return '左右線圈對調好了。到測試台再送電測一次，看故障有沒有跟著線圈移動。';
-    if (!swapped) {
-      return `${hold}${SIDE_NAME[failSide]}側失效，但還不確定是線圈 ${first.slots[failSide]} 壞了，還是${PLACE_NAME[failSide]}壞了，所以備品先不能用。` +
-        `把線圈 ${target.left} 插進左插槽、線圈 ${target.right} 插進右插槽，再送電測一次就能分辨。一次只能拿一枚，可以先放到推車空格。`;
+    if (t && state.at[failSide] === suspect && !state.hand) {
+      return `${SIDE_NAME[failSide]}側失效，可能是線圈 ${suspect} 壞了，也可能是${slot}壞了。抽出${slot}的線圈 ${suspect}，放到推車空格，${why}`;
     }
+    if (state.hand === suspect) {
+      const spareHint = spareAt && !SIDES.includes(spareAt) ? `再從${PLACE_NAME[spareAt]}拿起備品 ${SPARE}，插進${slot}。` : '';
+      return `${hold}先放到推車空格，${spareHint}${why}`;
+    }
+    if (state.hand === SPARE && !state.at[failSide]) return `${hold}插進${slot}，再到測試台送電：${why.slice(why.indexOf('：') + 1)}`;
+    if (!state.hand && !state.at[failSide] && spareAt && !SIDES.includes(spareAt)) {
+      return `${slot}空著。從${PLACE_NAME[spareAt]}拿起備品 ${SPARE}，插進${slot}。${why}`;
+    }
+    if (!state.hand && bothFilled(state) && !t) return '線圈的位置變了。到測試台再送電測一次。';
   }
 
   // 還沒測過

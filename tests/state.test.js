@@ -47,30 +47,39 @@ it('一次只能拿一枚線圈', () => {
   assert.equal(s.hand, null);
 });
 
-it('找出壞線圈之前，不能拿推車上的備品', () => {
+it('抽出失效側的線圈、換上已知正常的備品再測：變正常就表示插槽沒問題、壞的是線圈', () => {
   const s = createState();
-  assert.equal(actionAt(s, 'cartL').ok, false);
-  assert.match(actionAt(s, 'cartL').label, /還不確定是線圈還是插槽壞了/);
-  assert.equal(take(s, 'cartL'), null);
   test(s);
-  assert.equal(take(s, 'cartL'), null); // 只測一次還分不出來
-  swapViaCart(s);
+  assert.equal(s.diagnosed, false);
+  assert.match(repairHint(s), /可能是線圈 B 壞了，也可能是右插槽壞了。抽出右插槽的線圈 B/);
+  assert.equal(take(s, 'right'), 'B');
+  assert.match(repairHint(s), /手上拿著線圈 B。先放到推車空格，再從推車左格拿起備品 S，插進右插槽/);
+  put(s, 'cartR');
+  assert.match(repairHint(s), /從推車左格拿起備品 S，插進右插槽/);
+  assert.equal(take(s, 'cartL'), 'S'); // 備品隨時可以拿
+  assert.match(repairHint(s), /插進右插槽，再到測試台送電/);
+  put(s, 'right');
   test(s);
   assert.equal(s.diagnosed, true);
-  assert.equal(take(s, 'cartL'), 'S');
+  assert.equal(faultyCoil(s.tests), 'B');
+  assert.match(s.log.at(-1), /壞的是線圈 B/);
+  assert.equal(s.ready, true);
+  assert.match(repairHint(s), /啟動磁浮平台/);
 });
 
-it('只測一次就抽出壞線圈：備品先鎖著，提示告訴玩家怎麼對調；照做就能換備品', () => {
+it('只換上備品、沒測過原本的配置，也能直接通過測試', () => {
+  const s = createState();
+  move(s, 'right', 'cartR');
+  move(s, 'cartL', 'right');
+  test(s);
+  assert.equal(s.ready, true);
+});
+
+it('左右對調後照提示換備品也能完成', () => {
   const s = createState();
   test(s);
-  assert.equal(take(s, 'right'), 'B'); // 玩家直覺抽出右邊的 B
-  assert.equal(take(s, 'cartL'), null);
-  assert.match(repairHint(s), /手上拿著線圈 B。.*把線圈 B 插進左插槽、線圈 A 插進右插槽/);
-  put(s, 'cartR');
-  move(s, 'left', 'right');
-  assert.match(repairHint(s), /把線圈 B 插進左插槽/);
-  move(s, 'cartR', 'left');
-  assert.match(repairHint(s), /對調好了/);
+  swapViaCart(s);
+  assert.match(repairHint(s), /到測試台再送電測一次/);
   test(s);
   assert.equal(s.diagnosed, true);
   assert.match(repairHint(s), /抽出左插槽的線圈 B/);
@@ -101,7 +110,7 @@ it('插槽空著不能測試；抽出或插入線圈都要重測', () => {
   assert.equal(test(s), false);
   assert.equal(s.lastTest, null);
   assert.equal(s.lamps.left, 'unknown');
-  assert.match(repairHint(s), /線圈 B 插進左插槽、線圈 A 插進右插槽/);
+  assert.match(repairHint(s), /手上拿著線圈 B/);
   put(s, 'right');
   assert.equal(test(s), true);
 });
@@ -117,7 +126,7 @@ it('送電、對調、再送電：故障跟著線圈移動，可以判斷是哪�
   assert.deepEqual(s.lastTest.fail, ['left']);
   assert.equal(s.diagnosed, true);
   assert.equal(faultyCoil(s.tests), 'B');
-  assert.match(repairHint(s), /跟著線圈移動/);
+  assert.match(repairHint(s), /能正常送電的插槽上失效/);
 });
 
 it('反覆測同一配置，診斷不會提前完成', () => {
