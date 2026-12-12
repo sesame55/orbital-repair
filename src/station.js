@@ -3,19 +3,21 @@
 //
 // 剖面（從正面看進去，和遊戲鏡頭同一個方向）：
 //
-//   外壁甲板  [3-1]→[3-2]→[3-3]→[3-4]→ 轉軌站
-//               ↑ 爬梯、艙頂艙口
-//   上層      [2-4]←[2-3]←[2-2]←[2-1]←[1-4]
-//                                       ↑ 升降平台
-//   下層      [機房] [服務艙]→[1-1]→[1-2]→[1-3]
+//              ┌──────────── 汐環主艙 ────────────┐  ┌─ 轉軌站 ─┐
+//   外壁甲板  [3-1]→[3-2]→[3-3]→[3-4]→[步橋]→[艙頂]→[艙口]
+//               ↑ 爬梯、艙頂艙口                         ↓ 爬梯
+//   上層      [2-4]←[2-3]←[2-2]←[2-1]←[1-4]   [4-2]←[4-1]
+//                                       ↑ 升降平台 ↓ 升降平台
+//   下層      [機房] [服務艙]→[1-1]→[1-2]→[1-3]   [4-3]→[4-4]
 //
-// 同一層靠前方走道旁的側門相連；↑ 是升降平台和爬梯。
+// 同一層靠前方走道旁的側門相連；↑ ↓ 是升降平台和爬梯。
+// 轉軌站是接在主艙右邊的另一個艙段（MODULES），外壁甲板經過步橋走到它的艙頂，從艙口爬下去。
 //
 // 配置以概念圖 docs/handoff/reference/scene-previews/01-station-overview.png 為準。
 // 房間規格（docs/handoff/station-layout.md）：每間寬 12 m（牆內 ±5.9），一欄一間，
 // 相鄰房間共用側牆；一層高 4 m。
 
-export const COLS = 5;
+export const COLS = 7;
 export const ROOM_PITCH = 12; // 相鄰兩間的中心距（公尺）
 export const DECK_HEIGHT = 4;
 
@@ -23,6 +25,12 @@ export const DECKS = [
   { id: 'outer', name: '外壁甲板', row: 0, outside: true },
   { id: 'upper', name: '上層', row: 1 },
   { id: 'lower', name: '下層', row: 2 },
+];
+
+/** 艙段：剖面上各自包一個外殼的幾欄（外壁甲板在殼頂上，不算在殼裡）。 */
+export const MODULES = [
+  { id: 'main', name: '汐環主艙', cols: [0, 4] },
+  { id: 'transfer', name: '轉軌站', cols: [5, 6] },
 ];
 
 /**
@@ -44,6 +52,13 @@ export const ROOMS = [
   { id: '3-2', level: true, deck: 'outer', col: 1 },
   { id: '3-3', level: true, deck: 'outer', col: 2 },
   { id: '3-4', level: true, deck: 'outer', col: 3 },
+  { id: 'catwalk', deck: 'outer', col: 4, name: '連絡步橋' },
+  { id: 'roof', deck: 'outer', col: 5, name: '轉軌站艙頂' },
+  { id: 'hatch', deck: 'outer', col: 6, name: '艙頂艙口' },
+  { id: '4-1', level: true, deck: 'upper', col: 6 },
+  { id: '4-2', level: true, planned: true, deck: 'upper', col: 5, name: '離合器組' },
+  { id: '4-3', level: true, planned: true, deck: 'lower', col: 5, name: '轉軌橋液壓' },
+  { id: '4-4', level: true, planned: true, deck: 'lower', col: 6, name: '轉軌控制板' },
 ];
 
 /**
@@ -66,9 +81,24 @@ export const LINKS = [
   { from: '3-1', to: '3-2', kind: 'walk', via: '外壁甲板步道' },
   { from: '3-2', to: '3-3', kind: 'walk', via: '外壁甲板步道' },
   { from: '3-3', to: '3-4', kind: 'walk', via: '外壁甲板步道' },
+  { from: '3-4', to: 'catwalk', kind: 'walk', via: '連絡步橋（外壁線束修好、步橋的燈亮起後）' },
+  { from: 'catwalk', to: 'roof', kind: 'walk', via: '連絡步橋，走到轉軌站的艙頂' },
+  { from: 'roof', to: 'hatch', kind: 'walk', via: '艙頂步道' },
+  { from: 'hatch', to: '4-1', kind: 'ladder', via: '艙頂艙口和爬梯，爬進轉軌站' },
+  { from: '4-1', to: '4-2', kind: 'door', via: '側門（兩組轉子同步接軌後打開）' },
+  { from: '4-2', to: '4-3', kind: 'lift', via: '升降平台，下到轉軌站下層' },
+  { from: '4-3', to: '4-4', kind: 'door', via: '側門（轉軌橋推到底後打開）' },
 ];
 
 export const roomById = (id) => ROOMS.find((r) => r.id === id) ?? null;
+export const moduleOf = (room) => MODULES.find((m) => room.col >= m.cols[0] && room.col <= m.cols[1]);
+
+/** 路線上 id 以前（含 id）最近的一關；走到這段路要先修好它。開頭的服務艙回傳 null。 */
+export function levelBefore(id) {
+  const order = [LINKS[0].from, ...LINKS.map((l) => l.to)];
+  for (let i = order.indexOf(id); i >= 0; i--) if (roomById(order[i]).level) return order[i];
+  return null;
+}
 const deckOf = (room) => DECKS.find((d) => d.id === room.deck);
 
 /** 房間在剖面格子上的位置：x 是欄、y 是列（外壁在最上面），單位是格。 */

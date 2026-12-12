@@ -34,6 +34,7 @@ export const MODEL_NODES = {
   'airlock-line': ['air-tank', 'pipe-straight', 'pipe-valve', 'valve-handle', 'valve-lamp', 'pipe-flange', 'seal-ring', 'port-lamp', 'airlock-door', 'door-left', 'door-right', 'door-lamp', 'door-panel', 'door-button', 'pressure-gauge'],
   'sun-tracker': ['tracker-gearbox', 'shaft-a1', 'shaft-a2', 'shaft-b1', 'shaft-b2', 'gearbox-lamp', 'gear-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'solar-panel', 'panel-yaw', 'panel-lamp', 'gear-12', 'gear-15', 'gear-20', 'gear-24', 'gear-30', 'gear-36', 'gear-40', 'gear-45', 'gear-48', 'gear-15-worn', 'gear-45-worn'],
   'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
+  'rotor-sync': ['rotor-frame', 'rotor-w', 'rotor-e', 'chalk-w', 'chalk-e', 'clutch-w', 'clutch-e', 'wheel-w', 'wheel-e', 'sleeve-w', 'sleeve-e', 'phase-meter', 'meter-needle', 'meter-lamp', 'sync-console', 'trial-button', 'trial-lamp', 'couple-lever', 'lever-arm', 'lever-lamp'],
 };
 
 const PLACEHOLDERS = {
@@ -60,6 +61,7 @@ const PLACEHOLDERS = {
   'airlock-line': airlockLinePlaceholder,
   'sun-tracker': sunTrackerPlaceholder,
   'wall-harness': wallHarnessPlaceholder,
+  'rotor-sync': rotorSyncPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -1084,5 +1086,87 @@ export function wallHarnessPlaceholder() {
   wallLamp.position.x = 8;
 
   root.add(source, cable, jbox, panel, wallLamp);
+  return root;
+}
+
+export function rotorSyncPlaceholder() {
+  // 根節點（程式各自複製來擺，正面朝 +Z）：
+  // rotor-frame：雙轉子，原點在地面、轉軸正下方的中點；轉軸沿 X、高 1.1。
+  //   rotor-w、rotor-e：轉子鼓（中心 x ∓2.3，半徑 0.8，長 1.6），程式繞 X 轉；鼓上 12 道刻線，
+  //   chalk-w、chalk-e 是鼓頂的粉筆記號（鼓的子節點，程式會轉 chalk-e 偏一格）；
+  //   clutch-w、clutch-e：兩端的離合器套環（x ∓4.0），分離時程式往外滑 0.12；
+  //   wheel-w、wheel-e：鼓前方的手輪（轉軸沿 Z），程式繞 Z 轉；
+  //   sleeve-w、sleeve-e：中間聯軸器的兩半套筒，沒接合時往兩側退開 0.16；
+  //   phase-meter：聯軸器上方的相位錶，meter-needle 繞 Z 轉，meter-lamp 是燈。
+  // sync-console：空載試轉控制台，trial-button、trial-lamp。couple-lever：接軌桿，lever-arm 繞 X 往前拉下、lever-lamp。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+  const copper = mat(C.copper, { metalness: 0.6, roughness: 0.4 });
+  const cylX = (r, len, m) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28).rotateZ(Math.PI / 2), m);
+  const Y = 1.1;
+
+  const drum = (side, x) => {
+    const g = named(`rotor-${side}`, cylX(0.8, 1.6, copper));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const tick = box(1.62, 0.03, 0.05, trim, 0, Math.cos(a) * 0.8, Math.sin(a) * 0.8);
+      tick.rotation.x = -a;
+      g.add(tick);
+    }
+    const chalk = named(`chalk-${side}`, box(0.5, 0.04, 0.12, mat('#f2f0e6'), 0, 0.81, 0));
+    g.add(chalk);
+    g.position.set(x, Y, 0);
+    return g;
+  };
+  const clutch = (side, x) => {
+    const g = named(`clutch-${side}`, cylX(0.42, 0.3, body), box(0.08, 0.5, 0.08, mat(C.yellow), 0, 0.5, 0.3));
+    g.position.set(x, Y, 0);
+    return g;
+  };
+  const wheel = (side, x) => {
+    const g = named(`wheel-${side}`);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), mat('#c0392b'));
+    g.add(rim, box(0.44, 0.04, 0.04, mat('#c0392b')), box(0.06, 0.06, 0.12, mat(C.yellow), 0.22, 0, 0.04));
+    g.position.set(x, 0.55, 0.95);
+    return g;
+  };
+  const sleeve = (side, x) => {
+    const g = named(`sleeve-${side}`, cylX(0.32, 0.4, steel));
+    g.position.set(x, Y, 0);
+    return g;
+  };
+  const needle = named('meter-needle', box(0.03, 0.2, 0.02, mat('#f2f0e6'), 0, 0.1, 0));
+  needle.position.set(0, 0, 0.06);
+  const mLamp = named('meter-lamp', box(0.3, 0.05, 0.03, lampMat()));
+  mLamp.position.set(0, -0.22, 0.06);
+  const meter = named('phase-meter', box(0.55, 0.5, 0.1, trim, 0, 0, 0), new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), mat('#d9d4ba')).translateZ(0.051), needle, mLamp);
+  meter.position.set(0, Y + 0.75, 0.15);
+  const pedestal = (x) => box(0.3, Y, 0.6, trim, x, Y / 2, 0);
+  const frame = named('rotor-frame',
+    box(9.4, 0.2, 1.3, trim, 0, 0.1, 0),
+    pedestal(-4.5), pedestal(-0.9), pedestal(0.9), pedestal(4.5),
+    cylX(0.12, 9.0, steel).translateY(Y),
+    box(0.06, 0.25, 0.06, mat('#f2f0e6'), -2.3, Y + 0.95, 0), box(0.06, 0.25, 0.06, mat('#f2f0e6'), 2.3, Y + 0.95, 0),
+    box(0.08, 0.6, 0.08, trim, 0, Y + 0.3, 0.15),
+    drum('w', -2.3), drum('e', 2.3), clutch('w', -4.0), clutch('e', 4.0),
+    wheel('w', -2.3), wheel('e', 2.3), box(0.1, 0.5, 0.5, trim, -2.3, 0.3, 0.75), box(0.1, 0.5, 0.5, trim, 2.3, 0.3, 0.75),
+    sleeve('w', -0.24), sleeve('e', 0.24), meter);
+
+  const btn = named('trial-button', box(0.14, 0.05, 0.14, lampMat()));
+  btn.position.set(0, 1.02, 0.08);
+  const tLamp = named('trial-lamp', box(0.4, 0.08, 0.03, lampMat()));
+  tLamp.position.set(0, 1.3, 0.21);
+  const sc = named('sync-console', box(0.6, 1.0, 0.45, body, 0, 0.5, 0), box(0.6, 0.4, 0.06, trim, 0, 1.25, 0.18), btn, tLamp);
+  sc.position.x = 7;
+
+  const arm = named('lever-arm', box(0.06, 0.7, 0.06, steel, 0, 0.35, 0), box(0.16, 0.1, 0.1, mat('#c0392b'), 0, 0.72, 0));
+  arm.position.set(0, 0.9, 0.12);
+  arm.rotation.x = 0.0;
+  const lLamp = named('lever-lamp', box(0.3, 0.06, 0.03, lampMat()));
+  lLamp.position.set(0, 0.75, 0.24);
+  const lv = named('couple-lever', box(0.5, 0.9, 0.45, trim, 0, 0.45, 0), arm, lLamp);
+  lv.position.x = 9;
+
+  root.add(frame, sc, lv);
   return root;
 }

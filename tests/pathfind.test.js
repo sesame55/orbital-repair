@@ -164,3 +164,13 @@ it('3-4：從起點走得到四個接線盒和燈號盤，各站之間也走得�
   }
   for (const s of L34.SPOTS) assert.equal(L34.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('4-1：從起點走得到兩個離合器、兩個手輪、相位錶、控制台和接軌桿，各站之間也走得到', async () => {
+  const L41 = await import('../src/levels/4-1/layout.js');
+  reachAll(L41, L41.walkable, L41.START);
+  const byId = Object.fromEntries(L41.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['console', 'e-clutch'], ['w-clutch', 'lever'], ['meter', 'console'], ['e-wheel', 'w-wheel']]) {
+    assert.ok(findPath(byId[a], byId[b], L41.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L41.SPOTS) assert.equal(L41.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});

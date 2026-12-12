@@ -1,7 +1,7 @@
 // 站點圖：汐環的剖面地圖（SVG），顯示每一關在哪裡、修好了哪些、下一間怎麼走。
 // 兩種用法：上方「站點圖」按鈕打開瀏覽（點房間就開那一關），
 // 以及過關按「下一關」時，播一段機器人沿路線走到下一間的動畫再載入。
-import { COLS, DECKS, ROOMS, LINKS, roomById, cell, routePoints, linkInto } from './station.js';
+import { COLS, DECKS, MODULES, ROOMS, LINKS, cell, routePoints, linkInto, levelBefore } from './station.js';
 
 const CW = 150, CH = 92, PAD = 46, TOP = 30;
 // 左邊多留給層名（「外壁甲板」四個字），不然字頭會被切掉
@@ -47,17 +47,24 @@ export function createStationMap(levels, { onPick }) {
   function draw({ current, next, done }) {
     const W = PAD * 2 + COLS * CW, H = TOP + DECKS.length * CH + 34;
     const svg = el('svg', { viewBox: `${-LEFT} 0 ${W + LEFT} ${H}`, role: 'img', 'aria-label': '汐環站點剖面圖' });
-    // 站體外殼：上層和下層包在殼裡，外壁甲板在殼頂上
+    // 站體外殼：每個艙段一個殼，上層和下層包在殼裡，外壁甲板在殼頂上
     const hull = DECKS.filter((d) => !d.outside);
     const y0 = TOP + Math.min(...hull.map((d) => d.row)) * CH, y1 = TOP + (Math.max(...hull.map((d) => d.row)) + 1) * CH;
-    svg.append(el('rect', { class: 'hull', x: PAD - 18, y: y0 - 10, width: COLS * CW + 36, height: y1 - y0 + 20, rx: 26 }));
+    for (const m of MODULES) {
+      const x0 = PAD + m.cols[0] * CW, w = (m.cols[1] - m.cols[0] + 1) * CW;
+      // 兩個艙段相接的那一側只留一點縫
+      const l = m.cols[0] === 0 ? 18 : -2, r = m.cols[1] === COLS - 1 ? 18 : -2;
+      svg.append(el('rect', { class: 'hull', x: x0 - l, y: y0 - 10, width: w + l + r, height: y1 - y0 + 20, rx: 26 }));
+      svg.append(el('text', { class: 'deck-name', x: x0 + w / 2, y: y1 + 28, 'text-anchor': 'middle' }, m.name));
+    }
     for (const d of DECKS) {
       svg.append(el('text', { class: 'deck-name', x: PAD - 26, y: TOP + d.row * CH + CH / 2, 'text-anchor': 'end' }, d.name));
     }
     // 整條路線（淡），已修好的部分亮
     for (const l of LINKS) {
       const pts = routePoints(l.from, l.to);
-      const lit = l.from === 'service' || done.includes(l.from);
+      const before = levelBefore(l.from);
+      const lit = !before || done.includes(before);
       svg.append(el('polyline', { class: `route${lit ? ' lit' : ''}`, points: pts.map((p) => `${px(p).x},${px(p).y}`).join(' ') }));
     }
     // 房間
@@ -81,9 +88,6 @@ export function createStationMap(levels, { onPick }) {
       }
       svg.append(g);
     }
-    // 往第 4 區
-    const last = px(cell(roomById(LINKS.at(-1).to)));
-    svg.append(el('text', { class: 'deck-name', x: last.x + CW + 8, y: last.y + CH / 2 }, '→ 轉軌站'));
     holder.replaceChildren(svg);
     return svg;
   }

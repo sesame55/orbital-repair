@@ -3,7 +3,7 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ROOMS, LINKS, COLS, DECKS, roomById, adjacent, roomsBetween, routePoints, worldOffset, loadProgress, markDone, PROGRESS_KEY,
+  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
 } from '../src/station.js';
 
 // 從關卡清單的 import 讀出已經做好的關卡（不載入 three.js）
@@ -79,4 +79,14 @@ it('通道照概念圖：下層、外壁往右走，上層往左走；換層是�
   }
   assert.equal(LINKS.find((l) => l.to === '1-4').kind, 'lift');
   assert.equal(LINKS.find((l) => l.to === '3-1').kind, 'ladder');
+});
+
+it('艙段：每一欄剛好屬於一個艙段；轉軌站從外壁甲板經艙口爬下去，地圖路線照上一關點亮', () => {
+  for (let c = 0; c < COLS; c++) assert.equal(MODULES.filter((m) => c >= m.cols[0] && c <= m.cols[1]).length, 1, `第 ${c} 欄`);
+  assert.equal(moduleOf(roomById('4-1')).id, 'transfer');
+  assert.equal(moduleOf(roomById('3-4')).id, 'main');
+  assert.equal(linkInto('4-1').kind, 'ladder');
+  assert.equal(levelBefore('service'), null);
+  assert.equal(levelBefore('hatch'), '3-4');
+  assert.equal(levelBefore('4-1'), '4-1');
 });
