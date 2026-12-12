@@ -1,6 +1,6 @@
 # 011 升降平台與導軌
 
-- 狀態：待製作
+- 狀態：v0.1 已交付（待遊戲整合）
 - 檔案：`models-src/guide-rail-lift.glb`（原始檔；遊戲用的壓縮版 `assets/models/guide-rail-lift.glb` 由 Claude 產生）
 - 對應關卡：1-3 平台導軌軸承
 
@@ -61,4 +61,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-12 | v0.1 | 48,948 三角面，512 × 512 PBR 貼圖，外框 4.600 × 4.448 × 2.804 m（X × Y × Z）。重匯檢查四座裝配及 3.2 m 行程。[預覽](../previews/guide-rail-lift.png) · [升起](../previews/guide-rail-lift-raised.png)。遊戲整合時，機器人站上平台的高度需跟隨約 0.028 m 高的甲板面。 |
