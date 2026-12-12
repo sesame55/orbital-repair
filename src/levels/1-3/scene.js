@@ -150,7 +150,7 @@ export function createLevel(scene, assets) {
       const rise = LIFT.rise * ease(Math.min(1, state.lift));
       carriage.position.y = rise;
 
-      // 軸承座裡的零件：跟著平台上升；試運轉時軸承轉動，磨損或少了固定環的那座會抖
+      // 軸承座裡的零件：跟著平台上升；試運轉時軸承轉動，磨損或少了固定環的那座會抖（試運轉時護蓋一定蓋著，只有護蓋看得到，所以護蓋抖三倍；護蓋比座體正面每邊窄 0.05，不會穿出）
       if (!carrier.busy) {
         for (const col of COLUMNS) {
           const sound = state.drive ? columnSound(state, col) : 'smooth';
@@ -161,8 +161,9 @@ export function createLevel(scene, assets) {
             if (!id) continue;
             const m = parts[id];
             m.position.copy(placePos[`${col}.${layer}`]);
-            m.position.x += jx;
-            m.position.y += jy + rise;
+            const k = layer === 'cover' ? 3 : 1;
+            m.position.x += jx * k;
+            m.position.y += jy * k + rise;
             if (layer === 'bearing') m.rotation.z = state.drive ? m.rotation.z + dt * 9 : m.rotation.z;
           }
         }
