@@ -101,6 +101,14 @@ export function createLevel(scene, assets) {
     group,
     robot,
     pickables: Object.values(coils),
+    /** 滑鼠點得到的設備，以及點了之後對應的定點。 */
+    targets: [
+      { object: box, spots: ['left', 'right'] },
+      { object: cart, spots: ['cartL', 'cartR'] },
+      { object: consoleRoot, spots: ['console'] },
+    ],
+    /** 點了走出去的出口（對岸艙門）。 */
+    exitObject: door,
 
     get busy() {
       return carrier.busy;

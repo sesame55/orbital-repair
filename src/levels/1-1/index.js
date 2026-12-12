@@ -4,7 +4,7 @@ import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
-  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, GUIDE_EXIT, walkable, coilClear, near, nearestSpot,
+  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, GUIDE_EXIT, SPOTS, walkable, coilClear, near, nearestSpot,
 } from './layout.js';
 
 // 各種動作的時間（秒）與狀態在什麼時候改變（at：動作進度 0–1）
@@ -76,6 +76,20 @@ export default {
       walkable: (x, z) => walkable(x, z, G.bridgePassable(state)),
       carryClear: (x, z, heading) => !state.hand || coilClear(x, z, heading),
       nearestSpot,
+      spots: SPOTS,
+      get targets() {
+        return level.targets;
+      },
+      get exitTarget() {
+        return { object: level.exitObject, x: EXIT.x, z: EXIT.z };
+      },
+      /** 點到的線圈現在放在哪個定點（拿在手上時是 null）。 */
+      itemSpot(obj) {
+        let node = obj;
+        while (node && !node.userData.coilId) node = node.parent;
+        if (!node) return undefined;
+        return Object.keys(state.at).find((place) => state.at[place] === node.userData.coilId) ?? null;
+      },
       actionAt: (spot, key) => (key === 'e' ? G.actionAt(state, spot) : null),
       inWork,
       focus: (pos) => (inWork(pos) ? { x: (BOX.x + pos.x) / 2 - 0.3, z: BOX.z + 1.1 } : null),

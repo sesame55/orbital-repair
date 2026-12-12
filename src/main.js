@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { loadModel } from './models.js';
+import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -137,7 +138,8 @@ renderer.shadowMap.autoUpdate = false;
 // ---------- 關卡與狀態 ----------
 let levelIndex = 0;
 let ctl; // 目前關卡的控制器
-const robot = { x: 0, z: 0, heading: Math.PI, goal: null };
+// goal：自動走路時目前要走到的點；path：之後依序要走的點（點設備時由尋路算出）
+const robot = { x: 0, z: 0, heading: Math.PI, goal: null, path: [] };
 // 進行中的動作：先走到定點站好（approach），再做動作（work）
 let action = null;
 let workBlend = 0;
@@ -173,23 +175,38 @@ const LIMITS = { yaw: [-0.55, 0.95], pitch: [0.4, 1.05], dist: [9, 15] };
 let drag = null;
 const pointer = new THREE.Vector2(9, 9);
 const raycaster = new THREE.Raycaster();
+// 按下後幾乎沒移動就放開算「點擊」：左鍵做 E 的動作、右鍵做 Q（量電）；有拖曳就只是轉視角
+let press = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (!ctl || ctl.state.done) return;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, e.clientY];
+  press = { x: e.clientX, y: e.clientY, button: e.button, moved: 0 };
 });
 canvas.addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   $('tooltip').style.left = `${e.clientX}px`;
   $('tooltip').style.top = `${e.clientY}px`;
   if (!drag) return;
+  if (press) press.moved += Math.hypot(e.clientX - drag[0], e.clientY - drag[1]);
   view.yaw = THREE.MathUtils.clamp(view.yaw - (e.clientX - drag[0]) * 0.008, ...LIMITS.yaw);
   view.pitch = THREE.MathUtils.clamp(view.pitch + (e.clientY - drag[1]) * 0.006, ...LIMITS.pitch);
   drag = [e.clientX, e.clientY];
 });
-const endDrag = () => (drag = null);
-canvas.addEventListener('pointerup', endDrag);
+const endDrag = () => {
+  drag = null;
+  press = null;
+};
+canvas.addEventListener('pointerup', (e) => {
+  const p = press;
+  endDrag();
+  if (!p || p.moved > 6 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (p.button === 0) clickAt('e');
+  if (p.button === 2) clickAt('q');
+});
 canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerleave', () => pointer.set(9, 9));
 canvas.addEventListener('wheel', (e) => {
   if (!ctl || ctl.state.done) return;
@@ -224,10 +241,155 @@ function interact(key) {
   keys.clear();
   action = { ...a, phase: 'approach', t: 0 };
   robot.goal = { x: a.spot.x, z: a.spot.z };
+  robot.path = [];
+}
+
+// 一下子顯示在機器人頭上的訊息（點了做不到的事時說明原因）
+let notice = null;
+const say = (text) => (notice = { text, until: performance.now() + 2200 });
+
+/** 滑鼠指到的東西：{ spot, acts: { e, q } } 是設備或零件，{ exit } 是出口，都不是回傳 null。 */
+function pointedTarget() {
+  const targets = ctl.targets ?? [];
+  const exitObj = ctl.exitTarget?.object;
+  const objects = [...ctl.pickables, ...targets.map((t) => t.object), ...(exitObj ? [exitObj] : [])];
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(objects, true)[0];
+  if (!hit) return null;
+  // 零件：點它就是點它所在的定點
+  const itemSpot = ctl.itemSpot?.(hit.object);
+  if (itemSpot !== undefined) return itemSpot ? spotTarget(ctl.spots.find((s) => s.id === itemSpot)) : null;
+  for (let node = hit.object; node; node = node.parent) {
+    const t = targets.find((x) => x.object === node);
+    if (t) return spotTarget(chooseSpot(t.spots, hit));
+    if (node === exitObj) {
+      const { x, z } = ctl.exitTarget;
+      return ctl.exitPrompt({ x, z }) ? { exit: { x, z }, label: ctl.exitPrompt({ x, z }) } : null;
+    }
+  }
+  return null;
+}
+
+function spotTarget(spot) {
+  if (!spot) return null;
+  const acts = {};
+  for (const key of ['e', 'q']) {
+    const a = ctl.actionAt(spot.id, key);
+    if (a) acts[key] = { ...a, spot, key };
+  }
+  return { spot, acts };
+}
+
+const hitNormal = new THREE.Vector3();
+/**
+ * 一台設備有好幾個定點時（控制箱左右槽、配電櫃的槽和側面量測點）：
+ * 優先挑「站在那裡面對的就是被點到那一面」的定點，再挑面對點離點擊處最近的。
+ */
+function chooseSpot(ids, hit) {
+  const spots = ids.map((id) => ctl.spots.find((s) => s.id === id)).filter(Boolean);
+  let pool = spots;
+  if (hit.face) {
+    hitNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+    if (Math.hypot(hitNormal.x, hitNormal.z) > 0.5) {
+      const facing = spots.filter((s) => {
+        const dx = s.faceX - s.x, dz = s.faceZ - s.z, d = Math.hypot(dx, dz) || 1;
+        return (hitNormal.x * dx + hitNormal.z * dz) / d < -0.3;
+      });
+      if (facing.length) pool = facing;
+    }
+  }
+  let best = null, bestD = Infinity;
+  for (const s of pool) {
+    const d = Math.hypot(hit.point.x - s.faceX, hit.point.z - s.faceZ);
+    if (d < bestD) [best, bestD] = [s, d];
+  }
+  return best;
+}
+
+// 還在走路途中（還沒開始動手）可以改點別的地方
+const canClick = () => ctl && !ctl.state.done && !loading && (!action || action.phase === 'approach');
+
+/** 左鍵（'e'）／右鍵（'q'）點擊：走到對應的定點再做動作；做不到就說明原因。點地板就走過去。 */
+function clickAt(key) {
+  if (!canClick()) return;
+  const t = pointedTarget();
+  if (!t) {
+    if (key === 'e') walkToFloor();
+    return;
+  }
+  if (t.exit) {
+    if (key === 'e') walkThen({ kind: 'exit', phase: 'approach', t: 0 }, t.exit);
+    return;
+  }
+  runTarget(t, key);
+}
+
+/** 點地標標籤（例如量測點讀數）：直接對那個定點做動作。 */
+function clickSpot(spotId, key) {
+  if (!canClick()) return;
+  const t = spotTarget(ctl.spots.find((s) => s.id === spotId));
+  if (t) runTarget(t, key);
+}
+
+function runTarget(t, key) {
+  // 左鍵點只能量電的地方（量測點）就直接量
+  const a = t.acts[key] ?? (key === 'e' ? t.acts.q : null);
+  if (!a) {
+    say(key === 'q' ? '這裡沒有量測點' : '這裡現在沒有要做的事');
+    return;
+  }
+  if (!a.ok) {
+    say(a.label);
+    return;
+  }
+  walkThen({ ...a, phase: 'approach', t: 0 }, a.spot);
+}
+
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const floorHit = new THREE.Vector3();
+/** 點地板：走到點到的位置（站不下就找旁邊 0.5 m 內站得下的地方）。 */
+function walkToFloor() {
+  raycaster.setFromCamera(pointer, camera);
+  if (!raycaster.ray.intersectPlane(floorPlane, floorHit)) return;
+  let to = null;
+  for (let r = 0; r <= 0.5 && !to; r += 0.05) {
+    for (let k = 0; k < (r ? 16 : 1); k++) {
+      const x = floorHit.x + r * Math.cos((k * Math.PI) / 8), z = floorHit.z + r * Math.sin((k * Math.PI) / 8);
+      if (ctl.walkable(x, z)) {
+        to = { x, z };
+        break;
+      }
+    }
+  }
+  if (!to) {
+    say('走不到那裡');
+    return;
+  }
+  walkThen({ kind: 'move', phase: 'approach', t: 0 }, to);
+}
+
+function walkThen(act, to) {
+  const path = findPath(robot, to, ctl.walkable, ctl.carryClear);
+  if (!path) {
+    say('走不到那裡');
+    return;
+  }
+  keys.clear();
+  action = act;
+  robot.goal = path.shift();
+  robot.path = path;
 }
 
 function updateAction(dt) {
   if (!action) return;
+  if (action.phase === 'approach' && (action.kind === 'exit' || action.kind === 'move')) {
+    if (!robot.goal) {
+      const exit = action.kind === 'exit';
+      action = null;
+      if (exit && ctl.exitPrompt(robot)) ctl.exit();
+    }
+    return;
+  }
   if (action.phase === 'approach') {
     const face = Math.atan2(action.spot.faceX - robot.x, action.spot.faceZ - robot.z);
     const arrived = !robot.goal;
@@ -263,7 +425,8 @@ $('level').onchange = (e) => loadLevel(Number(e.target.value));
 function reset() {
   action = null;
   ctl.reset();
-  Object.assign(robot, { ...ctl.start, goal: null });
+  Object.assign(robot, { ...ctl.start, goal: null, path: [] });
+  notice = null;
   $('done').hidden = true;
   keys.clear();
 }
@@ -311,7 +474,7 @@ function moveRobot(dt) {
       robot.z += (dz / d) * step;
       if (d > 0.08) robot.heading = turnToward(robot.heading, Math.atan2(dx, dz), dt);
     } else {
-      robot.goal = null;
+      robot.goal = robot.path.shift() ?? null;
     }
     return;
   }
@@ -378,6 +541,8 @@ function updateCamera(dt) {
   else camera.clearViewOffset();
 }
 
+let pointedCache = null, pointedAt = 0, hoverAction = null;
+const lastPointer = new THREE.Vector2(9, 9);
 function hover() {
   if (drag || ctl.state.done) {
     ctl.hover(null);
@@ -386,9 +551,34 @@ function hover() {
   }
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObjects(ctl.pickables, true)[0];
+  const lines = [];
   const text = ctl.hover(hit?.object ?? null);
-  $('tooltip').hidden = !text;
-  if (text) setText($('tooltip'), text);
+  if (text) lines.push(text);
+  // 點了會做什麼：左鍵、右鍵各一行（設備模型面數多，滑鼠沒動時最多每 0.2 秒重算一次）
+  const now = performance.now();
+  if (!pointer.equals(lastPointer) || now - pointedAt > 200 || hoverAction !== action) {
+    pointedCache = action ? null : pointedTarget();
+    lastPointer.copy(pointer);
+    pointedAt = now;
+    hoverAction = action;
+  }
+  const t = pointedCache;
+  let clickable = false;
+  if (t?.exit) {
+    lines.push(`左鍵　${t.label}`);
+    clickable = true;
+  } else if (t) {
+    const left = t.acts.e ?? t.acts.q;
+    for (const [btn, a] of [['左鍵', left], ['右鍵', t.acts.q]]) {
+      if (!a) continue;
+      lines.push(a.ok ? `${btn}　${a.label}` : a.label);
+      clickable ||= a.ok;
+    }
+  }
+  const tip = [...new Set(lines)].join('\n');
+  $('tooltip').hidden = !tip;
+  if (tip) setText($('tooltip'), tip);
+  canvas.style.cursor = clickable ? 'pointer' : '';
 }
 
 const setText = (el, text) => el.textContent !== text && (el.textContent = text);
@@ -425,7 +615,12 @@ function updateUI(acts) {
   let actText = '';
   let muted = false;
   if (action?.phase === 'work') actText = ctl.workingText(action);
-  else if (!action) {
+  else if (action?.phase === 'approach' && action.kind !== 'move' && (robot.goal || robot.path.length)) {
+    actText = `→ ${action.kind === 'exit' ? ctl.exitPrompt(ctl.exitTarget) ?? '' : action.label}`;
+  } else if (notice && performance.now() < notice.until && !action) {
+    actText = notice.text;
+    muted = true;
+  } else if (!action) {
     const lines = ['e', 'q'].filter((k) => acts[k]).map((k) => (acts[k].ok ? `${k.toUpperCase()}　${acts[k].label}` : acts[k].label));
     const exit = ctl.exitPrompt(robot);
     if (exit) lines.unshift(`E　${exit}`);
@@ -442,10 +637,12 @@ function updateUI(acts) {
     if (!el) {
       el = Object.assign(document.createElement('span'), { id: `label-${l.key}`, className: `label ${l.cls ?? ''}` });
       el.dataset.level = '1';
+      el.onclick = () => el.dataset.spot && clickSpot(el.dataset.spot, el.dataset.key);
       $('labels').append(el);
     }
     setText(el, l.text);
-    const cls = `label ${l.cls ?? ''}`;
+    if (l.click) Object.assign(el.dataset, l.click);
+    const cls = `label ${l.cls ?? ''}${l.click ? ' clickable' : ''}`;
     if (el.className !== cls) el.className = cls;
     placeLabel(el, ...l.at, l.show);
   }

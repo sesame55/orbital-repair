@@ -5,7 +5,7 @@ import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
   ROOM, START, CABINET, GATE, EXIT, WINDOW, RAILS, PROPS, SPARE_CART, BIN_CART, GUIDE_SWITCH, GUIDE_EXIT,
-  walkable, carryClear, near, nearestSpot, zoneAt,
+  SPOTS, walkable, carryClear, near, nearestSpot, zoneAt,
 } from './layout.js';
 
 const DURATION = { take: { bay: 1.3, cart: 1.0 }, put: { bay: 1.3, cart: 1.0 } };
@@ -70,6 +70,20 @@ export default {
       walkable: (x, z) => walkable(x, z, state.open && state.gate >= 1),
       carryClear: (x, z, heading) => !state.hand || carryClear(x, z, heading),
       nearestSpot,
+      spots: SPOTS,
+      get targets() {
+        return level.targets;
+      },
+      get exitTarget() {
+        return { object: level.exitObject, x: EXIT.x, z: EXIT.z };
+      },
+      /** 點到的零件匣現在放在哪個定點（拿在手上時是 null）。 */
+      itemSpot(obj) {
+        let node = obj;
+        while (node && !node.userData.itemId) node = node.parent;
+        if (!node) return undefined;
+        return Object.keys(state.at).find((place) => state.at[place] === node.userData.itemId) ?? null;
+      },
       actionAt: (spot, key) => G.actionAt(state, spot, key),
       inWork: (pos) => !!zone(pos),
       focus: (pos) => zone(pos)?.focus ?? null,
@@ -150,7 +164,8 @@ export default {
           { key: 'exit', text: '上月台', cls: 'ok', at: [GATE.x, 2.9, GATE.z], show: state.open && !state.done && !nearExit(pos) },
           ...G.POINTS.map((id) => {
             const p = level.pointPos[id];
-            return { key: `tp-${id}`, ...reading(id), at: [p.x, p.y + 0.28, p.z], show: inZone && !state.open };
+            const spot = Object.keys(G.POINT_AT).find((s) => G.POINT_AT[s] === id);
+            return { key: `tp-${id}`, ...reading(id), at: [p.x, p.y + 0.28, p.z], show: inZone && !state.open, click: { spot, key: 'q' } };
           }),
         ];
       },

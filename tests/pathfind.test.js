@@ -1,0 +1,60 @@
+// 點設備自動走路用的尋路：兩關從起點都走得到每個定點，拿著零件時也繞得過設備。
+import { test as it } from 'node:test';
+import assert from 'node:assert/strict';
+import { findPath, pathClear } from '../src/pathfind.js';
+import * as L11 from '../src/levels/1-1/layout.js';
+import * as L12 from '../src/levels/1-2/layout.js';
+
+/** 沿著路線每 5 cm 檢查一次，整條路都能走。 */
+function walkAlong(from, path, clear) {
+  let at = from;
+  for (const p of path) {
+    const dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(d / 0.05));
+    for (let s = 1; s <= n; s++) {
+      const x = at.x + (dx * s) / n, z = at.z + (dz * s) / n;
+      if (!clear(x, z, Math.atan2(dx, dz))) return false;
+    }
+    at = p;
+  }
+  return true;
+}
+
+function reachAll(L, walk, from) {
+  for (const spot of L.SPOTS) {
+    const path = findPath(from, spot, walk);
+    const clear = pathClear(from, spot, walk);
+    assert.ok(path, `走不到 ${spot.id}`);
+    const end = path.at(-1);
+    assert.ok(Math.hypot(end.x - spot.x, end.z - spot.z) < 1e-6, `${spot.id} 終點不對`);
+    assert.ok(walkAlong(from, path, clear), `${spot.id} 路線穿過東西`);
+  }
+}
+
+it('1-1：空手從起點走得到每個定點', () => {
+  reachAll(L11, (x, z) => L11.walkable(x, z, false), L11.START);
+});
+
+it('1-1：拿著線圈從控制箱走得到推車，平台升起後也走得到對岸艙門', () => {
+  const walk = (x, z) => L11.walkable(x, z, true);
+  const from = L11.SPOTS.find((s) => s.id === 'right');
+  for (const id of ['cartL', 'cartR', 'left']) {
+    const spot = L11.SPOTS.find((s) => s.id === id);
+    const path = findPath(from, spot, walk, L11.coilClear);
+    assert.ok(path && walkAlong(from, path, pathClear(from, spot, walk, L11.coilClear)), `拿著線圈走不到 ${id}`);
+  }
+  assert.ok(findPath(L11.START, L11.EXIT, (x, z) => L11.walkable(x, z, true)), '走不到艙門');
+  assert.equal(findPath(L11.START, L11.EXIT, (x, z) => L11.walkable(x, z, false)), null, '平台沒升起不該走得過去');
+});
+
+it('1-2：空手從起點走得到每個定點', () => {
+  reachAll(L12, (x, z) => L12.walkable(x, z, false), L12.START);
+});
+
+it('1-2：拿著零件匣在配電櫃和兩台推車之間走得到', () => {
+  const walk = (x, z) => L12.walkable(x, z, false);
+  const byId = Object.fromEntries(L12.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['fuseBay', 'binL'], ['spareL', 'fuseBay'], ['relayBay', 'binR'], ['spareR', 'relayBay']]) {
+    const path = findPath(byId[a], byId[b], walk, L12.carryClear);
+    assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], walk, L12.carryClear)), `拿著零件匣從 ${a} 走不到 ${b}`);
+  }
+});

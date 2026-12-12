@@ -55,10 +55,12 @@ export function createLevel(scene, assets) {
   // ---- 推車（沿用 004）：備品推車、回收推車 ----
   const placePos = {};
   const trayLamps = {};
+  const carts = [];
   for (const [cfg, left, right] of [[SPARE_CART, 'spareL', 'spareR'], [BIN_CART, 'binL', 'binR']]) {
     const cart = assets['parts-cart'].root.clone(true);
     cart.position.set(cfg.x, 0, cfg.z);
     group.add(cart);
+    carts.push({ object: cart, spots: [left, right] });
     cart.updateMatrixWorld(true);
     for (const [place, slot, lamp] of [[left, 'slot-spare', 'tray-lamp-spare'], [right, 'slot-removed', 'tray-lamp-removed']]) {
       placePos[place] = world(cart.getObjectByName(slot)).add(new THREE.Vector3(0, -CART_DROP, 0));
@@ -114,6 +116,17 @@ export function createLevel(scene, assets) {
     group,
     robot: bot.root,
     pickables: Object.values(modules),
+    /** 滑鼠點得到的設備，以及點了之後對應的定點（馬達接頭和 T4 都在馬達箱底下）。 */
+    // 量測點本身排在前面：點到 T1 那一小塊就是去量 T1（T1 在配電櫃左側面，預設視角看不太到，也可以點它的標籤）
+    targets: [
+      ...Object.entries({ T1: 'tp1', T2: 'fuseBay', T3: 'relayBay', T4: 'motor' }).map(([id, spot]) => ({ object: points[id], spots: [spot] })),
+      { object: cabinet, spots: ['tp1', 'fuseBay', 'relayBay'] },
+      { object: gate.getObjectByName('motor-box'), spots: ['motor'] },
+      { object: sw, spots: ['switch'] },
+      ...carts,
+    ],
+    /** 點了走出去的出口（閘門）。 */
+    exitObject: gate,
     /** 量測點在世界座標的位置（給標籤用）。 */
     pointPos: Object.fromEntries(Object.entries(points).map(([id, n]) => [id, world(n)])),
 

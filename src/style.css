@@ -82,6 +82,8 @@ kbd {
 .label.act.muted { color: var(--muted); border-style: dashed; }
 /* 量測點讀數 */
 .label.small { font-size: 0.75rem; padding: 1px 6px; }
+.label.clickable { pointer-events: auto; cursor: pointer; }
+.label.clickable:hover { border-color: var(--cyan); }
 .label.bad { color: #ff7a5c; }
 .label.dim { color: var(--muted); }
 .label[hidden] { display: none; }
@@ -89,6 +91,7 @@ kbd {
 #tooltip {
   position: fixed; pointer-events: none; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem;
   background: #081820ee; border: 1px solid var(--cyan); color: var(--cyan); transform: translate(12px, 12px);
+  white-space: pre-line;
 }
 
 #done {

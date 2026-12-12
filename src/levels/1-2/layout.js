@@ -35,7 +35,7 @@ export const PROPS = [
  * 槽位和推車格位的站位讓手上的零件匣剛好在槽口前方或格位前上方（和 1-1 的線圈同一套尺寸）。
  */
 export const SPOTS = [
-  { id: 'tp1', x: CABINET.x - CABINET.halfW - 0.68, z: CABINET.z + 0.05, faceX: CABINET.x, faceZ: CABINET.z + 0.05 },
+  { id: 'tp1', x: CABINET.x - CABINET.halfW - 0.68, z: CABINET.z + 0.05, faceX: CABINET.x - CABINET.halfW, faceZ: CABINET.z + 0.05 },
   { id: 'fuseBay', x: CABINET.x - 0.5, z: CABINET.z + 1.55, faceX: CABINET.x - 0.5, faceZ: CABINET.z },
   { id: 'relayBay', x: CABINET.x + 0.5, z: CABINET.z + 1.55, faceX: CABINET.x + 0.5, faceZ: CABINET.z },
   { id: 'spareL', x: SPARE_CART.x - 0.275, z: SPARE_CART.z + 1.35, faceX: SPARE_CART.x - 0.275, faceZ: SPARE_CART.z },

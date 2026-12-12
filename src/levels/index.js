@@ -10,6 +10,10 @@
 //   walkable(x, z)               機器人中心能不能站在這裡
 //   carryClear(x, z, heading)    手上的東西會不會撞到東西
 //   nearestSpot(pos)             附近的定點 { id, x, z, faceX, faceZ }
+//   spots                        全部定點（滑鼠點設備時用）
+//   targets                      滑鼠點得到的設備 [{ object, spots: [定點 id] }]
+//   itemSpot(object)             點到的零件放在哪個定點（不是零件 → undefined，拿在手上 → null）
+//   exitTarget                   出口 { object, x, z }：點出口時走到 (x, z) 再呼叫 exit()
 //   actionAt(spotId, key)        在定點按 'e'／'q' 會做什麼 { kind, label, ok }
 //   focus(pos)                   在維修區時鏡頭要拉近的位置 { x, z }，不在就 null
 //   begin(action, pose)          站好後開始動作，回傳 { duration, at?, button? }；at 時呼叫 apply(action)
@@ -17,8 +21,8 @@
 //   exitPrompt(pos) / exit()     出口提示與完成
 //   update(dt, ctx)              每一格：ctx = { time, pose, reach, press, action, current }
 //   ui(pos)                      { panel, objective, status, readout, hand, log }
-//   labels(pos)                  [{ key, text, cls, at: [x, y, z], show }]
-//   hover(object)                滑鼠指到的物件 → 提示文字
+//   labels(pos)                  [{ key, text, cls, at: [x, y, z], show, click? }]；click = { spot, key }：點標籤就去做那個動作
+//   hover(object)                滑鼠指到的零件 → 提示文字（點擊會做什麼由 main.js 補上）
 //   dispose()
 import level11 from './1-1/index.js';
 import level12 from './1-2/index.js';
