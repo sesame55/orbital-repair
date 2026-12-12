@@ -1,7 +1,7 @@
 // 站點圖：汐環的剖面地圖（SVG），顯示每一關在哪裡、修好了哪些、下一間怎麼走。
 // 兩種用法：上方「站點圖」按鈕打開瀏覽（點房間就開那一關），
 // 以及過關按「下一關」時，播一段機器人沿路線走到下一間的動畫再載入。
-import { COLS, DECKS, MODULES, ROOMS, LINKS, cell, routePoints, linkInto, levelBefore } from './station.js';
+import { COLS, DECKS, MODULES, ROOMS, LINKS, roomById, cell, routePoints, linkInto, levelBefore } from './station.js';
 
 const CW = 150, CH = 92, PAD = 46, TOP = 30;
 // 左邊多留給層名（「外壁甲板」四個字），不然字頭會被切掉
