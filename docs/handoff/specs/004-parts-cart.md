@@ -1,7 +1,7 @@
 # 004 零件推車
 
 - 狀態：v1.0 已交付（待遊戲內畫面與效能驗收）
-- 檔案：`assets/models/parts-cart.glb`
+- 檔案：`models-src/parts-cart.glb`（原始檔；遊戲用的壓縮版 `assets/models/parts-cart.glb` 由 Claude 產生）
 - 對應關卡：1-1，之後各關的維修點都會沿用
 
 > 開工前先讀 `docs/handoff/README.md` 的〈每次建模前先讀〉與〈美術方向〉，外觀以 `docs/handoff/reference/concept-art.png` 為準。

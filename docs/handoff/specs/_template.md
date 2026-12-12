@@ -1,7 +1,7 @@
 # NNN 模型名稱
 
 - 狀態：待製作 ／ 已交付 ／ 需修改 ／ 已整合
-- 檔案：`assets/models/<名稱>.glb`
+- 檔案：`models-src/<名稱>.glb`（原始檔；遊戲用的壓縮版 `assets/models/<名稱>.glb` 由 Claude 產生）
 
 ## 用途
 

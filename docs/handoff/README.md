@@ -5,8 +5,8 @@ Claude 負責網頁遊戲程式，Codex 負責 Blender 模型與 `.glb`。這個
 ## 流程
 
 1. **規格**：Claude 在 `specs/` 新增一份規格，例如 `specs/001-control-box.md`，狀態設為 `待製作`。
-2. **製作**：Codex 依規格建模，把檔案放在 `assets/models/<名稱>.glb`，在同一份規格的「交付紀錄」寫下版本、檔案與備註，狀態改為 `已交付`。
-3. **整合**：Claude 把模型接進遊戲。沒問題就把狀態改為 `已整合`；有問題就在 `feedback/` 新增回饋，例如 `feedback/001-control-box-r1.md`，狀態改為 `需修改`。
+2. **製作**：Codex 依規格建模，把原始檔放在 `models-src/<名稱>.glb`（不要壓縮，也不要直接改 `assets/models/`），在同一份規格的「交付紀錄」寫下版本、檔案與備註，狀態改為 `已交付`。
+3. **整合**：Claude 把原始檔壓縮成遊戲用的 `assets/models/<名稱>.glb`（見〈模型壓縮〉），再接進遊戲。沒問題就把狀態改為 `已整合`；有問題就在 `feedback/` 新增回饋，例如 `feedback/001-control-box-r1.md`，狀態改為 `需修改`。
 4. **修改**：Codex 依回饋修改後重新交付，在回饋檔下方回覆處理結果。
 
 ## 每次建模前先讀
@@ -58,11 +58,24 @@ Claude 負責網頁遊戲程式，Codex 負責 Blender 模型與 `.glb`。這個
 2. 在規格的「交付紀錄」新增一行：版本、三角面數、貼圖尺寸、外框（glTF X × Y × Z）。
 3. 用和設定圖相近的角度（斜俯視、暖色主光、暗背景）輸出一張預覽圖，放在 `docs/handoff/previews/<名稱>.png`，方便和設定圖對照。
 
+## 模型壓縮（Claude 整合時做）
+
+遊戲讀的是壓縮版，原始檔留作母檔，之後修改都從原始檔開始。
+
+- `models-src/<名稱>.glb`：Codex 交付的原始檔，照〈共通模型慣例〉做，貼圖用 PNG 即可。
+- `assets/models/<名稱>.glb`：Claude 用 `scripts/compress-models.mjs` 產生，遊戲只讀這份。
+  - 貼圖轉 WebP：顏色、ORM 品質 90；法線貼圖無失真。
+  - 形狀資料用 meshopt 無失真壓縮，**不量化**，節點名稱、父子關係與變換和原始檔完全一致。
+  - 2026-12-12 第一次套用：六個模型合計 27.5 MB → 12.5 MB，畫面比對看不出差別。
+
+Codex 交付時不用自己壓縮；規格的「交付紀錄」寫原始檔的數字即可。
+
 ## 檔案命名
 
 - 規格：`specs/NNN-<名稱>.md`（三位數流水號）
 - 回饋：`feedback/NNN-<名稱>-rN.md`（N 為第幾輪回饋）
-- 模型：`assets/models/<名稱>.glb`
+- 模型原始檔：`models-src/<名稱>.glb`（Codex 交付）
+- 遊戲用模型：`assets/models/<名稱>.glb`（Claude 壓縮產生）
 - 預覽圖：`previews/<名稱>.png`
 - 設定圖：`reference/concept-art.png`
 

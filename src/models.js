@@ -2,6 +2,7 @@
 // 節點名稱與原點規則見 docs/handoff/specs/。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export const MODEL_NODES = {
   'control-box': ['lid', 'socket-left', 'socket-right', 'coil-left', 'coil-right', 'lamp-left', 'lamp-right'],
@@ -28,6 +29,8 @@ const PLACEHOLDERS = {
 };
 
 const loader = new GLTFLoader();
+// 模型可能用 meshopt 壓縮過形狀資料；貼圖的 WebP 由 GLTFLoader 直接支援
+loader.setMeshoptDecoder(MeshoptDecoder);
 
 /** 回傳 { root, source }；source 是 'glb' 或 'placeholder'。 */
 export async function loadModel(name) {

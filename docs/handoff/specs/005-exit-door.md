@@ -1,7 +1,7 @@
 # 005 月台艙門
 
 - 狀態：v1.0 已交付（待遊戲內畫面與效能驗收）
-- 檔案：`assets/models/exit-door.glb`
+- 檔案：`models-src/exit-door.glb`（原始檔；遊戲用的壓縮版 `assets/models/exit-door.glb` 由 Claude 產生）
 - 對應關卡：1-1 對岸出口。企劃說各區場景會沿用艙門，3-2 氣密艙門關卡也會用到，所以這個模型是**通用艙門**
 
 > 開工前先讀 `docs/handoff/README.md` 的〈每次建模前先讀〉與〈美術方向〉，外觀以 `docs/handoff/reference/concept-art.png` 為準。

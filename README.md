@@ -28,7 +28,7 @@ npm run dev
 
 **操作：**WASD／方向鍵移動，E（或空白鍵）互動。維修是親手做的：走到控制箱的左右插槽、推車的左右格位或測試台前按 E，機器人會自動站好位，抽出、插入、拿起、放下線圈，或送電測試、啟動平台。機器人一次只能拿一枚線圈，要對調左右線圈時先把一枚放到推車空格。可以拖曳小幅旋轉視角、用滾輪縮放，雙擊回到預設視角。
 
-**模型：**遊戲會讀取 `assets/models/` 裡的 `.glb`。還沒交付或缺少規格要求的節點時，會自動改用同名節點的方塊占位模型，並在瀏覽器主控台說明原因。
+**模型：**遊戲會讀取 `assets/models/` 裡的 `.glb`，這是由 `models-src/` 的原始檔用 `scripts/compress-models.mjs` 壓縮產生的（用法寫在腳本開頭）。還沒交付或缺少規格要求的節點時，會自動改用同名節點的方塊占位模型，並在瀏覽器主控台說明原因。
 
 ### 原始原型
 
@@ -48,7 +48,7 @@ npm run dev
 雙方透過 [`docs/handoff/`](docs/handoff/) 交接：
 
 - **模型規格**：Claude 寫在 `docs/handoff/specs/`，說明需要的模型、尺寸、節點命名、動畫等。
-- **模型交付**：Codex 把 `.glb` 放在 `assets/models/`，並在對應規格檔回報交付內容。
+- **模型交付**：Codex 把原始 `.glb` 放在 `models-src/`，Claude 壓縮後放進 `assets/models/`，並在對應規格檔回報交付內容。
 - **整合回饋**：Claude 整合後把問題與調整需求寫在 `docs/handoff/feedback/`。
 
 詳細流程見 [`docs/handoff/README.md`](docs/handoff/README.md)。
@@ -65,7 +65,9 @@ src/
   layout.js             空間配置與碰撞
   models.js             .glb 載入與占位模型
 tests/                  規則測試
-assets/models/          Codex 交付的 .glb 模型
+models-src/             Codex 交付的原始 .glb（母檔）
+assets/models/          壓縮後的 .glb，遊戲讀這份
+scripts/                工具腳本（模型壓縮）
 orbital-repair.html     原型（第一版，原樣保存）
 docs/
   handoff/
