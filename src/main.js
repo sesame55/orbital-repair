@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadModel, setLight } from './models.js';
+import { loadModel } from './models.js';
 import { buildWorld } from './world.js';
 import { createLevel } from './level.js';
 import { START, BOX, BOX_USE, EXIT, walkable, near } from './layout.js';
@@ -335,15 +335,13 @@ function frame(now) {
   if (doneT >= 0) {
     doneT += dt;
     const open = Math.min(1, doneT / 1.2);
-    world.doorL.position.x = EXIT.x - 0.35 - open * 0.65;
-    world.doorR.position.x = EXIT.x + 0.35 + open * 0.65;
+    level.setDoorOpen(open);
     world.train.visible = true;
     // 列車從左邊駛入，減速停在舷窗正後方
     const arrive = Math.min(1, Math.max(0, (doneT - 0.8) / 5));
     world.train.position.x = THREE.MathUtils.lerp(-30, 0.4, 1 - (1 - arrive) ** 3);
     if (doneT > 5 && $('done').hidden) $('done').hidden = false;
   }
-  setLight(world.doorLamp, state.powered ? '#62f3eb' : '#ffb84d', 1);
 
   level.update(dt, state, { mode, time, introTilt: introTilt() });
   updateCamera(dt);
@@ -357,7 +355,7 @@ function frame(now) {
 async function start() {
   resize();
   world = buildWorld(scene);
-  const names = ['control-box', 'lift-platform', 'robot-y07'];
+  const names = ['control-box', 'parts-cart', 'lift-platform', 'robot-y07', 'exit-door'];
   const loaded = await Promise.all(names.map(loadModel));
   assets = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   if (import.meta.env.DEV) {

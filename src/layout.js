@@ -6,7 +6,8 @@ export const PLATFORM = { halfDepth: 0.75, lowY: -0.55, travel: 0.55 };
 
 export const BOX = { x: -3.55, z: -1.6, halfW: 1.1, halfD: 0.5 };
 export const CART = { x: -5.0, z: -0.5, halfX: 0.55, halfZ: 0.33, top: 0.58 };
-export const EXIT = { x: 4.55, z: -2.3, doorZ: -3.05 };
+// faceZ：後牆正面，艙門模型原點對齊這裡；holeW／holeH：牆上門洞（含門框）的寬高
+export const EXIT = { x: 4.55, z: -2.3, doorZ: -3.05, faceZ: -2.97, holeW: 2.2, holeH: 2.64 };
 export const START = { x: -4.3, z: 1.6 };
 
 export const BOX_USE = { x: BOX.x, z: BOX.z + 1.1 };

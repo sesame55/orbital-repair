@@ -10,12 +10,16 @@ export const MODEL_NODES = {
     'chassis', 'track-left', 'track-right', 'shell', 'head',
     'eye-left', 'eye-right', 'arm-left', 'arm-right', 'antenna-lamp',
   ],
+  'parts-cart': ['slot-spare', 'slot-removed', 'tray-lamp-spare', 'tray-lamp-removed'],
+  'exit-door': ['door-frame', 'door-left', 'door-right', 'door-lamp'],
 };
 
 const PLACEHOLDERS = {
   'control-box': controlBoxPlaceholder,
   'lift-platform': platformPlaceholder,
   'robot-y07': robotPlaceholder,
+  'parts-cart': partsCartPlaceholder,
+  'exit-door': exitDoorPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -205,5 +209,55 @@ export function robotPlaceholder() {
   );
   antenna.position.set(0.2, 1.03, -0.05);
   root.add(chassis, tl, tr, shellNode, head, armL, armR, antenna);
+  return root;
+}
+
+export function partsCartPlaceholder() {
+  // 原點在底面中心；托架頂面 0.58 m，碰撞框 1.1 × 0.66 m。
+  const root = new THREE.Group();
+  root.name = 'parts-cart';
+  const top = 0.58, hx = 0.55, hz = 0.33;
+  const trim = mat(C.graphite);
+  root.add(box(hx * 2, 0.06, hz * 2, mat(C.teal), 0, top - 0.03, 0));
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    root.add(box(0.05, top - 0.06, 0.05, trim, dx * (hx - 0.04), (top - 0.06) / 2, dz * (hz - 0.04)));
+  }
+  root.add(box(0.03, 0.08, hz * 2, trim, 0, top + 0.04, 0));
+  root.add(box(hx * 2, 0.1, 0.02, mat(C.amber), 0, top - 0.12, hz + 0.01));
+  // 格位定位點：線圈原點（軸心後端）放好時的位置
+  for (const [x, name] of [[-0.275, 'spare'], [0.275, 'removed']]) {
+    const slot = named(`slot-${name}`);
+    slot.position.set(x, top + 0.25, -0.28);
+    const lamp = named(`tray-lamp-${name}`, box(0.16, 0.05, 0.02, mat('#555', { emissive: '#000' })));
+    lamp.position.set(x, top - 0.12, hz + 0.03);
+    root.add(slot, lamp);
+  }
+  return root;
+}
+
+export function exitDoorPlaceholder() {
+  // 原點在門洞底邊中心、門框正面；門框後方是一段暗色通道。
+  const root = new THREE.Group();
+  root.name = 'exit-door';
+  const frameMat = mat(C.cream, { roughness: 0.7 });
+  const dark = mat('#0b151d', { roughness: 0.9 });
+  const frame = named(
+    'door-frame',
+    box(0.4, 2.6, 0.1, frameMat, -0.9, 1.3, -0.05),
+    box(0.4, 2.6, 0.1, frameMat, 0.9, 1.3, -0.05),
+    box(2.2, 0.6, 0.1, frameMat, 0, 2.3, -0.05),
+    box(1.4, 2.0, 0.05, dark, 0, 1.0, -0.5), // 通道底
+    box(0.05, 2.0, 0.5, dark, -0.72, 1.0, -0.27),
+    box(0.05, 2.0, 0.5, dark, 0.72, 1.0, -0.27),
+    box(1.4, 0.05, 0.5, dark, 0, 2.0, -0.27),
+  );
+  const panel = mat(C.graphite, { metalness: 0.4, name: 'door-panel-mat' });
+  const left = named('door-left', box(0.7, 2.0, 0.08, panel, 0, 1.0, 0));
+  left.position.set(-0.351, 0, -0.15);
+  const right = named('door-right', box(0.7, 2.0, 0.08, panel, 0, 1.0, 0));
+  right.position.set(0.351, 0, -0.15);
+  const lamp = named('door-lamp', box(0.7, 0.12, 0.06, mat(C.amber, { emissive: C.amber })));
+  lamp.position.set(0, 2.3, 0.03);
+  root.add(frame, left, right, lamp);
   return root;
 }

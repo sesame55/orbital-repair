@@ -1,8 +1,8 @@
-// 關卡 1-1 的可操作設備：控制箱、磁浮平台、機器人。
+// 關卡 1-1 的可操作設備：控制箱、零件推車、磁浮平台、機器人、對岸艙門。
 // 畫面只讀 state，不改 state；動畫只是把 state 的變化演出來。
 import * as THREE from 'three';
 import { ownMaterials, setEmissive, setLight } from './models.js';
-import { BOX, CART, PLATFORM } from './layout.js';
+import { BOX, CART, EXIT, PLATFORM } from './layout.js';
 
 const CYAN = new THREE.Color('#62f3eb');
 const AMBER = new THREE.Color('#ffb84d');
@@ -73,10 +73,18 @@ export function createLevel(scene, assets) {
   ownMaterials(spare);
   box.add(spare);
   coils.S = spare;
-  // 推車上的兩個位置（線圈原點在後端，所以往 -Z 退半個線圈長）
-  const COIL_R = 0.25, COIL_HALF = 0.29;
-  const spareSpot = box.worldToLocal(new THREE.Vector3(CART.x - CART.halfX / 2, CART.top + COIL_R, CART.z - COIL_HALF));
-  const removedSpot = box.worldToLocal(new THREE.Vector3(CART.x + CART.halfX / 2, CART.top + COIL_R, CART.z - COIL_HALF));
+  // ---- 零件推車 ----
+  // 兩個格位的定位點就是線圈原點（軸心後端）放好時的位置，換成控制箱的本地座標。
+  const cart = assets['parts-cart'].root.clone(true);
+  cart.position.set(CART.x, 0, CART.z);
+  group.add(cart);
+  cart.updateMatrixWorld(true);
+  const slotSpot = (name) => box.worldToLocal(cart.getObjectByName(name).getWorldPosition(new THREE.Vector3()));
+  const spareSpot = slotSpot('slot-spare');
+  const removedSpot = slotSpot('slot-removed');
+  const trayLamps = { spare: cart.getObjectByName('tray-lamp-spare'), removed: cart.getObjectByName('tray-lamp-removed') };
+  ownMaterials(trayLamps.spare);
+  ownMaterials(trayLamps.removed);
   spare.position.copy(spareSpot);
   for (const [id, c] of Object.entries(coils)) c.userData.coilId = id;
 
@@ -97,6 +105,15 @@ export function createLevel(scene, assets) {
   group.add(robot);
   const antenna = robot.getObjectByName('antenna-lamp');
   ownMaterials(antenna);
+
+  // ---- 對岸艙門 ----
+  const door = assets['exit-door'].root.clone(true);
+  door.position.set(EXIT.x, 0, EXIT.faceZ);
+  group.add(door);
+  const leaves = [[door.getObjectByName('door-left'), -1], [door.getObjectByName('door-right'), 1]];
+  const leafBase = leaves.map(([leaf]) => Math.abs(leaf.position.x));
+  const doorLamp = door.getObjectByName('door-lamp');
+  ownMaterials(doorLamp);
 
   let paths = [];
   let lidOpen = 0;
@@ -123,6 +140,15 @@ export function createLevel(scene, assets) {
 
     get busy() {
       return paths.some((p) => !p.done);
+    },
+
+    /** 艙門開啟進度 0–1。門扇邊滑邊收窄，收進門框兩側（見規格 005 的整合備註）。 */
+    setDoorOpen(p) {
+      leaves.forEach(([leaf, s], i) => {
+        const center = leafBase[i] + 0.7 * p;
+        leaf.position.x = s * center;
+        leaf.scale.x = THREE.MathUtils.clamp((1.095 - center) / 0.35, 0.01, 1);
+      });
     },
 
     setHovered(obj) {
@@ -190,6 +216,13 @@ export function createLevel(scene, assets) {
 
       // 機器人天線燈
       setLight(antenna, state.powered ? CYAN : AMBER, 1);
+
+      // 推車格位燈：有備品亮青，有拆下的零件亮琥珀
+      setLight(trayLamps.spare, CYAN, state.spares.length ? 1 : 0.06);
+      setLight(trayLamps.removed, AMBER, state.removed.length ? 1 : 0.06);
+
+      // 艙門燈：平台修好才轉青
+      setLight(doorLamp, state.powered ? CYAN : AMBER, 1);
     },
 
     dispose() {

@@ -1,8 +1,8 @@
 // 七號月台的環境：月台、維修溝、牆與舷窗、行星、星空、窗外軌道和列車。
-// 可操作的設備（控制箱、平台、機器人）不在這裡，見 level.js。
+// 可操作的設備（控制箱、平台、機器人、推車、艙門）不在這裡，見 level.js。
 import * as THREE from 'three';
 import { box, mat } from './models.js';
-import { ROOM, TRENCH, EXIT, CART } from './layout.js';
+import { ROOM, TRENCH, EXIT } from './layout.js';
 
 function floorTexture() {
   const c = document.createElement('canvas');
@@ -57,28 +57,21 @@ export function buildWorld(scene) {
   for (const x of [winL + 0.12, -1.43, 2.05, winR - 0.05]) world.add(box(0.24, 1.6, 0.32, wall, x, 1.6, z));
   world.add(box(winR - winL, 0.08, 0.36, trim, (winL + winR) / 2, 0.92, z));
   world.add(box(winR - winL, 0.08, 0.36, trim, (winL + winR) / 2, 2.32, z));
-  const doorWallW = ROOM.halfWidth - winR;
-  world.add(box(doorWallW, 2.88, 0.3, wall, winR + doorWallW / 2, 1.44, z - 0.02));
+  // 艙門那段牆：挖出門洞，門框和通道由艙門模型補上（見 level.js）
+  const holeL = EXIT.x - EXIT.holeW / 2, holeR = EXIT.x + EXIT.holeW / 2;
+  const segment = (x0, x1, y0, y1) => {
+    if (x1 - x0 > 0.001 && y1 - y0 > 0.001) world.add(box(x1 - x0, y1 - y0, 0.3, wall, (x0 + x1) / 2, (y0 + y1) / 2, z - 0.02));
+  };
+  segment(winR, holeL, 0, 2.88);
+  segment(holeR, ROOM.halfWidth, 0, 2.88);
+  segment(holeL, holeR, EXIT.holeH, 2.88);
   // 側牆（低矮，讓鏡頭看得進來）
   for (const s of [-1, 1]) world.add(box(0.2, 1.0, 6.2, wall, s * (ROOM.halfWidth + 0.1), 0.5, 0));
 
-  // 對岸艙門：兩片門板，完成時向兩側滑開。
-  const doorMat = mat('#263c4c', { metalness: 0.4 });
-  const doorL = box(0.7, 2.0, 0.12, doorMat, EXIT.x - 0.35, 1.0, EXIT.doorZ + 0.12);
-  const doorR = box(0.7, 2.0, 0.12, doorMat, EXIT.x + 0.35, 1.0, EXIT.doorZ + 0.12);
-  const doorLamp = box(0.7, 0.12, 0.08, mat('#ffb84d', { emissive: '#ffb84d' }), EXIT.x, 2.2, EXIT.doorZ + 0.16);
-  world.add(doorL, doorR, doorLamp);
+  // 艙門前的止滑條（艙門本身見 level.js）
   for (let i = 0; i < 4; i++) {
     world.add(box(1.2, 0.015, 0.08, mat('#657985'), EXIT.x, 0.008, EXIT.doorZ + 0.6 + i * 0.17));
   }
-
-  // 備品推車：左格放備品，右格放拆下的零件
-  world.add(box(CART.halfX * 2, 0.06, CART.halfZ * 2, mat('#3b7f88'), CART.x, CART.top - 0.03, CART.z));
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-    world.add(box(0.05, CART.top - 0.06, 0.05, trim, CART.x + dx * (CART.halfX - 0.04), (CART.top - 0.06) / 2, CART.z + dz * (CART.halfZ - 0.04)));
-  }
-  world.add(box(0.03, 0.08, CART.halfZ * 2, trim, CART.x, CART.top + 0.04, CART.z));
-  world.add(box(CART.halfX * 2, 0.1, 0.02, mat('#ffb84d'), CART.x, CART.top - 0.12, CART.z + CART.halfZ + 0.01));
 
   // 天花板支架與吊燈
   world.add(box(ROOM.halfWidth * 2, 0.24, 0.24, trim, 0, 3.0, z + 0.2));
@@ -115,10 +108,8 @@ export function buildWorld(scene) {
 
   return {
     group: world,
-    doorL, doorR, doorLamp, train,
+    train,
     reset() {
-      doorL.position.x = EXIT.x - 0.35;
-      doorR.position.x = EXIT.x + 0.35;
       train.visible = false;
       train.position.x = -30;
     },
