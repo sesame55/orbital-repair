@@ -35,6 +35,7 @@ export const MODEL_NODES = {
   'sun-tracker': ['tracker-gearbox', 'shaft-a1', 'shaft-a2', 'shaft-b1', 'shaft-b2', 'gearbox-lamp', 'gear-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'solar-panel', 'panel-yaw', 'panel-lamp', 'gear-12', 'gear-15', 'gear-20', 'gear-24', 'gear-30', 'gear-36', 'gear-40', 'gear-45', 'gear-48', 'gear-15-worn', 'gear-45-worn'],
   'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
   'rotor-sync': ['rotor-frame', 'rotor-w', 'rotor-e', 'chalk-w', 'chalk-e', 'clutch-w', 'clutch-e', 'wheel-w', 'wheel-e', 'sleeve-w', 'sleeve-e', 'phase-meter', 'meter-needle', 'meter-lamp', 'sync-console', 'trial-button', 'trial-lamp', 'couple-lever', 'lever-arm', 'lever-lamp'],
+  'clutch-pack': ['clutch-housing', 'pack-shaft', 'pack-lamp', 'layer-1', 'layer-2', 'layer-3', 'layer-4', 'layer-5', 'parts-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'rack-hook-8', 'scrap-bin', 'bin-drop', 'clutch-cover', 'pressure-plate', 'friction-disc', 'steel-plate'],
 };
 
 const PLACEHOLDERS = {
@@ -62,6 +63,7 @@ const PLACEHOLDERS = {
   'sun-tracker': sunTrackerPlaceholder,
   'wall-harness': wallHarnessPlaceholder,
   'rotor-sync': rotorSyncPlaceholder,
+  'clutch-pack': clutchPackPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -1168,5 +1170,80 @@ export function rotorSyncPlaceholder() {
   lv.position.x = 9;
 
   root.add(frame, sc, lv);
+  return root;
+}
+
+export function clutchPackPlaceholder() {
+  // 根節點（程式各自複製來擺，正面朝 +Z）：
+  // clutch-housing：離合器組機座，原點在底面中心。軸高 0.8、朝 +Z 伸出；pack-shaft 是軸（程式繞 Z 轉）。
+  //   layer-1…5：五層零件的位置（零件背面貼的地方），從裡到外 z +0.28 起每層 +0.075；pack-lamp 是燈。
+  // parts-rack：零件架，原點在底面中心；rack-hook-1…8 是掛鉤（零件背面貼的位置），間距 0.64、高 0.6、z +0.25。
+  // scrap-bin：報廢箱，原點在底面中心，上面開口；bin-drop 是丟進去的零件落下的位置。
+  // clutch-cover、pressure-plate、friction-disc、steel-plate：零件，原點在背面中心，厚度往 +Z。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#8a949a', { metalness: 0.7, roughness: 0.35 });
+  const disc = (r, t, m, z = 0) => {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, 32).rotateX(Math.PI / 2), m);
+    d.position.z = z + t / 2;
+    d.castShadow = d.receiveShadow = true;
+    return d;
+  };
+  const Y = 0.8;
+
+  // ---- 機座 ----
+  const shaft = named('pack-shaft', disc(0.07, 0.86, steel, -0.2), disc(0.14, 0.08, trim, 0.18));
+  shaft.position.y = Y;
+  const layers = Array.from({ length: 5 }, (_, i) => {
+    const l = named(`layer-${i + 1}`);
+    l.position.set(0, Y, 0.28 + i * 0.075);
+    return l;
+  });
+  const pLamp = named('pack-lamp', box(0.3, 0.06, 0.03, lampMat()));
+  pLamp.position.set(0, 1.42, -0.14);
+  const housing = named('clutch-housing',
+    box(1.1, 0.12, 1.2, trim, 0, 0.06, 0),
+    box(0.9, 1.3, 0.38, body, 0, 0.71, -0.36),
+    box(0.95, 0.1, 0.42, mat(C.yellow), 0, 1.4, -0.36),
+    shaft, pLamp, ...layers);
+  housing.position.x = -4;
+
+  // ---- 零件架 ----
+  const hooks = Array.from({ length: 8 }, (_, i) => {
+    const h = named(`rack-hook-${i + 1}`);
+    h.position.set((i - 3.5) * 0.64, 0.6, 0.25);
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8).rotateX(Math.PI / 2), steel);
+    peg.position.z = -0.05;
+    h.add(peg);
+    return h;
+  });
+  const rack = named('parts-rack',
+    box(5.2, 0.08, 0.4, trim, 0, 0.04, 0),
+    box(5.2, 1.1, 0.06, mat('#3b4449'), 0, 0.6, 0.1),
+    box(0.08, 1.2, 0.3, trim, -2.6, 0.6, 0), box(0.08, 1.2, 0.3, trim, 2.6, 0.6, 0),
+    box(1.92, 0.05, 0.02, mat(C.yellow), 1.6, 1.12, 0.14), // 備品區（第 6–8 格）的黃色標示
+    ...hooks);
+  rack.position.x = 3;
+
+  // ---- 報廢箱 ----
+  const red = mat('#8c3a2e');
+  const drop = named('bin-drop');
+  drop.position.set(0, 0.22, 0);
+  const bin = named('scrap-bin',
+    box(0.68, 0.06, 0.68, trim, 0, 0.03, 0),
+    box(0.68, 0.62, 0.05, red, 0, 0.31, -0.315), box(0.68, 0.62, 0.05, red, 0, 0.31, 0.315),
+    box(0.05, 0.62, 0.68, red, -0.315, 0.31, 0), box(0.05, 0.62, 0.68, red, 0.315, 0.31, 0),
+    box(0.4, 0.08, 0.01, mat(C.yellow), 0, 0.45, 0.345),
+    drop);
+  bin.position.x = 7;
+
+  // ---- 零件（一片片沿 +Z 疊） ----
+  const mark = (r, t, m) => box(0.05, 0.08, 0.01, m, 0, r - 0.06, t + 0.005); // 看得出轉動的記號
+  const cover = named('clutch-cover', disc(0.3, 0.06, trim), disc(0.1, 0.03, steel, 0.06), mark(0.3, 0.06, mat(C.yellow)));
+  const plate = named('pressure-plate', disc(0.29, 0.05, steel), mark(0.29, 0.05, trim));
+  const friction = named('friction-disc', disc(0.28, 0.035, mat('#5a4636', { roughness: 0.9 })), disc(0.12, 0.037, steel), mark(0.28, 0.035, mat(C.cream)));
+  const steelPlate = named('steel-plate', disc(0.27, 0.025, mat('#b5bcc0', { metalness: 0.8, roughness: 0.3 })), mark(0.27, 0.025, trim));
+  [cover, plate, friction, steelPlate].forEach((m, i) => m.position.set(9 + i * 0.8, 1, 0));
+
+  root.add(housing, rack, bin, cover, plate, friction, steelPlate);
   return root;
 }

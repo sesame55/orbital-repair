@@ -174,3 +174,15 @@ it('4-1：從起點走得到兩個離合器、兩個手輪、相位錶、控制�
   }
   for (const s of L41.SPOTS) assert.equal(L41.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('4-2：從起點走得到離合器組、零件架八格、報廢箱和控制台；拿著零件在各站之間走得到', async () => {
+  const L42 = await import('../src/levels/4-2/layout.js');
+  reachAll(L42, L42.walkable, L42.START);
+  const byId = Object.fromEntries(L42.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['pack', 'r1'], ['r8', 'pack'], ['r4', 'bin'], ['bin', 'pack']]) {
+    const path = findPath(byId[a], byId[b], L42.walkable, L42.carryClear);
+    assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], L42.walkable, L42.carryClear)), `拿著零件從 ${a} 走不到 ${b}`);
+  }
+  assert.ok(findPath(byId.r1, byId.console, L42.walkable));
+  for (const s of L42.SPOTS) assert.equal(L42.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});

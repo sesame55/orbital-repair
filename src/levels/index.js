@@ -41,5 +41,6 @@ import level32 from './3-2/index.js';
 import level33 from './3-3/index.js';
 import level34 from './3-4/index.js';
 import level41 from './4-1/index.js';
+import level42 from './4-2/index.js';
 
-export const LEVELS = [level11, level12, level13, level14, level21, level22, level23, level24, level31, level32, level33, level34, level41];
+export const LEVELS = [level11, level12, level13, level14, level21, level22, level23, level24, level31, level32, level33, level34, level41, level42];

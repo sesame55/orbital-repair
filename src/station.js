@@ -56,7 +56,7 @@ export const ROOMS = [
   { id: 'roof', deck: 'outer', col: 5, name: '轉軌站艙頂' },
   { id: 'hatch', deck: 'outer', col: 6, name: '艙頂艙口' },
   { id: '4-1', level: true, deck: 'upper', col: 6 },
-  { id: '4-2', level: true, planned: true, deck: 'upper', col: 5, name: '離合器組' },
+  { id: '4-2', level: true, deck: 'upper', col: 5 },
   { id: '4-3', level: true, planned: true, deck: 'lower', col: 5, name: '轉軌橋液壓' },
   { id: '4-4', level: true, planned: true, deck: 'lower', col: 6, name: '轉軌控制板' },
 ];
