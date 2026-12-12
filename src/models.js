@@ -29,6 +29,7 @@ export const MODEL_NODES = {
   conveyor: ['belt-surface', 'drive-roller', 'idler-roller', 'adjuster-front', 'adjuster-back', 'belt-lamp'],
   'sorting-arm': ['arm-base', 'arm-shoulder', 'arm-elbow', 'arm-gripper', 'arm-lamp', 'motor-1', 'motor-2', 'motor-3', 'cover-1', 'cover-2', 'cover-3', 'plug-1', 'plug-2', 'plug-3'],
   'sort-station': ['sort-bin', 'bin-stripe', 'pickup-pad', 'zero-panel', 'zero-dial', 'zero-lamp'],
+  'battery-cooler': ['cooler-cabinet', 'cooler-display', 'condenser-unit', 'service-panel', 'fin-1', 'fin-2', 'fin-3', 'dust-1', 'dust-2', 'dust-3', 'fan-a', 'fan-b', 'blade-a', 'blade-b'],
 };
 
 const PLACEHOLDERS = {
@@ -50,6 +51,7 @@ const PLACEHOLDERS = {
   conveyor: conveyorPlaceholder,
   'sorting-arm': sortingArmPlaceholder,
   'sort-station': sortStationPlaceholder,
+  'battery-cooler': batteryCoolerPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -736,5 +738,61 @@ export function sortStationPlaceholder() {
   pad.position.x = 1;
   panel.position.x = 2;
   root.add(bin, pad, panel);
+  return root;
+}
+
+export function batteryCoolerPlaceholder() {
+  // 兩個根節點，程式各自複製來擺：
+  // cooler-cabinet：電池冷藏櫃，原點在底面中心，2.0 × 2.0（高）× 0.9，正面朝 +Z；cooler-display 是櫃門上方的溫度燈。
+  // condenser-unit：冷凝器，原點在底面中心（機身中心），3.6 × 1.3（高）× 0.8，正面在 z = +0.4。
+  //   正面由左到右：fin-1..3（x = -1.35、-0.65、0.05，寬 0.62）、fan-a、fan-b（x = 0.75、1.45，直徑 0.56），中心高 0.65。
+  //   dust-k 是 fin-k 前面的灰塵層（程式顯示／隱藏）；blade-k 是風扇葉片，繞自己的 Z 轉。
+  //   service-panel 的原點在正面上緣（y = 1.3、z = 0.42），面板往下垂，程式繞 X 往上掀到 -1.9 rad。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal), steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 });
+
+  const cooler = named('cooler-cabinet',
+    box(2.0, 2.0, 0.9, mat('#cfd6d6', { roughness: 0.5 }), 0, 1.0, 0),
+    box(1.7, 1.55, 0.02, mat('#1d3640', { metalness: 0.2, roughness: 0.15, transparent: true, opacity: 0.85 }), 0, 0.95, 0.46),
+    box(1.8, 0.05, 0.03, mat(C.graphite), 0, 1.75, 0.46));
+  for (const y of [0.45, 0.95, 1.45]) {
+    for (const x of [-0.55, 0, 0.55]) cooler.add(box(0.36, 0.22, 0.3, mat('#2b3338', { metalness: 0.4 }), x, y, 0.2)); // 架上的電池
+  }
+  const display = named('cooler-display', box(0.5, 0.12, 0.02, lampMat()));
+  display.position.set(0, 1.86, 0.46);
+  cooler.add(display);
+
+  const unit = named('condenser-unit',
+    box(3.6, 0.1, 0.8, trim, 0, 0.05, 0),
+    box(3.6, 0.1, 0.8, trim, 0, 1.25, 0),
+    box(3.6, 1.3, 0.05, trim, 0, 0.65, -0.375),
+    box(0.05, 1.3, 0.8, body, -1.775, 0.65, 0),
+    box(0.05, 1.3, 0.8, body, 1.775, 0.65, 0),
+    box(3.5, 0.1, 0.5, mat('#3a4247', { metalness: 0.5 }), 0, 0.15, -0.05)); // 底下的壓縮機
+  [-1.35, -0.65, 0.05].forEach((x, i) => {
+    const fin = named(`fin-${i + 1}`, box(0.62, 0.9, 0.1, steel, 0, 0, 0));
+    for (let k = -4; k <= 4; k++) fin.add(box(0.6, 0.015, 0.11, mat('#6a7378', { metalness: 0.7 }), 0, k * 0.1, 0)); // 鰭片
+    fin.position.set(x, 0.65, 0.3);
+    const dust = named(`dust-${i + 1}`, box(0.6, 0.86, 0.01, mat('#6b5a3e', { roughness: 1, transparent: true, opacity: 0.85 })));
+    dust.position.z = 0.06;
+    fin.add(dust);
+    unit.add(fin);
+  });
+  for (const [k, x] of [['a', 0.75], ['b', 1.45]]) {
+    const fan = named(`fan-${k}`,
+      box(0.6, 0.6, 0.08, trim, 0, 0, -0.02),
+      new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.09, 24).rotateX(Math.PI / 2), mat('#0b1419')));
+    const blade = named(`blade-${k}`, box(0.5, 0.08, 0.02, mat(C.cream), 0, 0, 0), box(0.08, 0.5, 0.02, mat(C.cream), 0, 0, 0));
+    blade.position.z = 0.05;
+    fan.add(blade);
+    fan.position.set(x, 0.65, 0.3);
+    unit.add(fan);
+  }
+  const panel = named('service-panel', box(3.5, 1.15, 0.03, mat(C.teal, { metalness: 0.3 }), 0, -0.6, 0),
+    box(0.4, 0.05, 0.04, mat(C.yellow), 0, -1.1, 0.03)); // 把手
+  panel.position.set(0, 1.3, 0.42);
+  unit.add(panel);
+  unit.position.x = 3;
+  root.add(cooler, unit);
   return root;
 }

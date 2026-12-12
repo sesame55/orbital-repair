@@ -112,3 +112,13 @@ it('2-3：從起點走得到每個定點，三個接線盒、熱像儀、校準�
   }
   for (const s of L23.SPOTS) assert.equal(L23.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('2-4：從起點走得到冷凝器前每個定點，散熱片、風扇、熱像儀站位之間也走得到', async () => {
+  const L24 = await import('../src/levels/2-4/layout.js');
+  reachAll(L24, L24.walkable, L24.START);
+  const byId = Object.fromEntries(L24.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['fin1', 'fanB'], ['thermal', 'fin2'], ['fanA', 'thermal']]) {
+    assert.ok(findPath(byId[a], byId[b], L24.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L24.SPOTS) assert.equal(L24.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});
