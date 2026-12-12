@@ -10,7 +10,7 @@ import {
 const TIMED = {
   valve: { duration: 1.0, at: 0.6 },
   measure: { duration: 1.6, at: 0.9 },
-  seal: { duration: 2.6, at: 1.9 },
+  seal: { duration: 2.6, at: 0.73 },
   test: { duration: 1.0, at: 0.55, button: true },
 };
 

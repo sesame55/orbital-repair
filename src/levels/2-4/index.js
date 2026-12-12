@@ -10,7 +10,7 @@ import {
 const TIMED = {
   open: { duration: 0.9, at: 0.5 },
   close: { duration: 0.9, at: 0.5 },
-  clean: { duration: 2.2, at: 1.6 },
+  clean: { duration: 2.2, at: 0.73 },
   tighten: { duration: 1.4, at: 0.9 },
   thermal: { duration: 1.4, at: 0.8 },
   listen: { duration: 1.8, at: 0.8 },

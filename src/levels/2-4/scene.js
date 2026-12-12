@@ -80,10 +80,12 @@ export function createLevel(scene, assets) {
       for (const f of FINS) {
         if (dust[f]) dust[f].visible = state.dirty[f];
         const t = state.thermal?.[f];
+        // 亮面金屬一發光，泛光就把三片都洗成一樣的米白、也蓋住灰塵層，所以強度壓低、灰塵層不發光
         if (t === undefined) setEmissive(parts[f], '#000000', 0);
-        else if (t >= TEMP.hot) setEmissive(parts[f], RED, 0.45 + 0.25 * blink);
-        else if (t >= TEMP.warm) setEmissive(parts[f], AMBER, 0.3);
-        else setEmissive(parts[f], CYAN, 0.15);
+        else if (t >= TEMP.hot) setEmissive(parts[f], RED, 0.12 + 0.1 * blink);
+        else if (t >= TEMP.warm) setEmissive(parts[f], AMBER, 0.08);
+        else setEmissive(parts[f], CYAN, 0.05);
+        if (dust[f]) setEmissive(dust[f], '#000000', 0);
       }
 
       // 風扇：鬆脫的轉得慢、整個抖；聽診時抖得更明顯
