@@ -53,8 +53,11 @@ export function nearestSpot(pos) {
   return best;
 }
 
-// 維修區：切換箱和充電推車
-export const ZONES = [{ x: -3.9, z: -0.4, radius: 2.3, focus: { x: -3.8, z: -0.9 } }];
+// 維修區：切換箱、充電推車各一區（和 1-2、1-3 一樣，起點在維修區外，開場說明和標籤才看得到）
+export const ZONES = [
+  { x: SWITCHBOX.x, z: -1.1, radius: 1.9, focus: { x: SWITCHBOX.x, z: -1.6 } }, // 切換箱
+  { x: CHARGE_CART.x, z: 1.5, radius: 1.5, focus: { x: CHARGE_CART.x, z: 0.9 } }, // 充電推車
+];
 export const zoneAt = (pos) => ZONES.find((zn) => Math.hypot(pos.x - zn.x, pos.z - zn.z) < zn.radius) ?? null;
 
 const ROBOT_R = 0.38;

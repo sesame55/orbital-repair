@@ -186,6 +186,16 @@ export function whereIs(state) {
   return place ? PLACE_NAME[place] : '';
 }
 
+/**
+ * 還要用掉幾格電才能讓兩邊都到位：閘門還沒卡住、也還沒在開，要 1 格；
+ * 平台還沒升好、也沒在送電，要 1 格（電池不在切換箱時平台一定沒電）。
+ */
+function cellsNeeded(state) {
+  const gate = state.latched || (state.gateMoving && batteryIn(state)) ? 0 : 1;
+  const plat = batteryIn(state) && (bridgePassable(state) || state.platPowered) ? 0 : 1;
+  return gate + plat;
+}
+
 const RULES = '切換箱一次只能送電到一邊。閘門全開後會卡住不用再供電；平台要一直有電才浮得起來。電池只夠讓東西動兩次。';
 
 /** 維修提示：依目前進度，告訴玩家下一步。 */
@@ -194,19 +204,22 @@ export function repairHint(state) {
   const cells = chargeCells(state);
   if (state.latched && bridgePassable(state)) return '閘門開著、平台也升好了。走過平台，到閘門前按 E 出去。';
   if (state.hand) {
-    if (cells < 1 && !state.latched) return `手上拿著電池（電量 ${cells}／${FULL}）。放到充電推車的充電格，充飽再裝回切換箱。`;
+    if (cells < cellsNeeded(state)) return `手上拿著電池（電量 ${cells}／${FULL}），不夠用了。放到充電推車的充電格，充飽再裝回切換箱。`;
     return `手上拿著電池（電量 ${cells}／${FULL}）。裝進切換箱的電池槽。`;
   }
   if (!batteryIn(state)) {
     if (state.at[CHARGER] === 'BAT' && state.charge < FULL) return `電池充電中（${cells}／${FULL} 格）。充飽後裝回切換箱。`;
+    if (cells < cellsNeeded(state)) return `電池剩 ${cells} 格，不夠用了。把電池放到充電推車的充電格充飽，再裝進切換箱的電池槽。`;
     return '切換箱沒有電池。到充電推車拿起電池，裝進切換箱的電池槽。';
   }
   // 電池在切換箱裡
-  const need = (state.latched ? 0 : 1) + (bridgePassable(state) || state.platPowered ? 0 : 1);
+  if (state.gateMoving) {
+    return `閘門正在打開。等它全開卡住之前，開關不要轉走，電池也不要拔。${cells < cellsNeeded(state) ? '全開後電池就沒電了，再拿去充電格充飽來升平台。' : ''}`;
+  }
+  const need = cellsNeeded(state);
   if (cells < need) {
     return `電池剩 ${cells} 格，不夠了。取出電池放到充電推車的充電格充飽再試。順序：先開閘門（全開會卡住），最後才升平台。`;
   }
-  if (state.gateMoving) return '閘門正在打開。等它全開卡住之前，開關不要轉走。';
   if (state.latched) {
     return state.selector === 'platform' ? '平台升起中。' : '閘門卡在打開的位置了。在切換開關前按 Q（或右鍵）轉到「平台」，讓平台升起來。'
   }

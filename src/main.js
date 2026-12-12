@@ -624,7 +624,8 @@ function updateUI(acts) {
     actText = notice.text;
     muted = true;
   } else if (!action) {
-    const lines = ['e', 'q'].filter((k) => acts[k]).map((k) => (acts[k].ok ? `${k.toUpperCase()}　${acts[k].label}` : acts[k].label));
+    // E、Q 都做不到而且原因一樣時（例如手上拿著東西），只顯示一次
+    const lines = [...new Set(['e', 'q'].filter((k) => acts[k]).map((k) => (acts[k].ok ? `${k.toUpperCase()}　${acts[k].label}` : acts[k].label)))];
     const exit = ctl.exitPrompt(robot);
     if (exit) lines.unshift(`E　${exit}`);
     actText = lines.join('\n');

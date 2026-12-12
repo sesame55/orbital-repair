@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createState, actionAt, take, put, turnSelector, tick, complete, bridgePassable, chargeCells, repairHint, FULL,
 } from '../src/levels/1-4/state.js';
+import { START, SPOTS, zoneAt } from '../src/levels/1-4/layout.js';
 
 /** 推進時間（每次 0.1 秒）。 */
 function run(s, seconds) {
@@ -132,4 +133,70 @@ it('拿著電池不能轉開關；放不進有東西的格子', () => {
   take(s, 'bay');
   put(s, 'chargeL');
   assert.equal(actionAt(s, 'chargeL').kind, 'take');
+});
+
+it('閘門打開中：提示叫玩家等，不會叫玩家拔電池', () => {
+  const s = createState();
+  insert(s);
+  turnTo(s, 'gate');
+  run(s, 1);
+  assert.ok(s.gateMoving);
+  assert.match(repairHint(s), /閘門正在打開/);
+  assert.doesNotMatch(repairHint(s), /不夠了|取出電池/);
+});
+
+it('先升平台再開閘門：閘門打開中也先叫玩家等它全開', () => {
+  const s = createState();
+  insert(s);
+  turnTo(s, 'platform');
+  run(s, 2.5);
+  turnTo(s, 'gate');
+  run(s, 0.5);
+  assert.ok(s.gateMoving);
+  assert.match(repairHint(s), /閘門正在打開.*電池也不要拔/);
+});
+
+it('手上的電池電不夠：提示叫玩家先去充電，不是裝回切換箱', () => {
+  // 閘門已卡住、電用光
+  const s = createState();
+  insert(s);
+  turnTo(s, 'platform');
+  run(s, 2.5);
+  turnTo(s, 'gate');
+  run(s, 3);
+  assert.ok(s.latched);
+  assert.ok(take(s, 'bay'));
+  assert.equal(chargeCells(s), 0);
+  assert.match(repairHint(s), /充電格/);
+  // 閘門還關著、只剩 1 格
+  const t = createState();
+  insert(t);
+  turnTo(t, 'platform');
+  run(t, 2.5);
+  assert.ok(take(t, 'bay'));
+  assert.equal(chargeCells(t), 1);
+  assert.match(repairHint(t), /充電格/);
+  // 電量夠：照常叫玩家裝進切換箱
+  const u = createState();
+  assert.ok(take(u, 'chargeL'));
+  assert.match(repairHint(u), /裝進切換箱/);
+});
+
+it('沒電的電池放在不會充電的右格：提示叫玩家移到充電格', () => {
+  const s = createState();
+  insert(s);
+  turnTo(s, 'platform');
+  run(s, 2.5);
+  turnTo(s, 'gate');
+  run(s, 3);
+  assert.ok(take(s, 'bay'));
+  assert.ok(put(s, 'chargeR'));
+  run(s, 5);
+  assert.equal(chargeCells(s), 0);
+  assert.match(repairHint(s), /充電格/);
+});
+
+it('起點在維修區外（開場說明和標籤看得到），每個定點都在維修區內', () => {
+  assert.equal(zoneAt(START), null);
+  for (const spot of SPOTS) assert.ok(zoneAt(spot), spot.id);
 });
