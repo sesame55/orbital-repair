@@ -216,6 +216,8 @@ export function createLevel(scene, assets) {
     robot: bot.root,
     pickables: [],
     targets: [
+      // 點手臂（肩以上）是要看溫度；整台一起算時，正面一律變成最近的接線盒
+      { object: shoulder, spots: ['thermal'] },
       { object: arm, spots: ['j1', 'j2', 'j3', 'thermal'] },
       { object: panel, spots: ['zero'] },
       { object: sw, spots: ['console'] },
