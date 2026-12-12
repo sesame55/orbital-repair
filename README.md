@@ -6,7 +6,9 @@
 
 ### 3D 版本（開發中，目前可玩關卡 1-1 到 1-4、2-1、2-2）
 
-需要先安裝 [Node.js](https://nodejs.org/)（20 版以上）。第一次在專案資料夾執行：
+**線上試玩：** https://sesame55.github.io/orbital-repair/ （GitHub Pages，不用安裝。每次推上 main 會自動測試、打包、部署，約兩三分鐘後更新。）
+
+本機執行：需要先安裝 [Node.js](https://nodejs.org/)（20 版以上）。第一次在專案資料夾執行：
 
 ```bash
 npm install
