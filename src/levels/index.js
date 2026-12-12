@@ -1,0 +1,26 @@
+// 關卡清單（依順序）。每一關匯出一個物件：
+//
+//   { id, eyebrow, title, models: [模型名稱], tip, done: { eyebrow, title, text }, create(scene, assets) → 控制器 }
+//
+// 控制器是 main.js 和關卡之間的介面：
+//   start { x, z, heading }      機器人起點
+//   state / robot / pickables    目前狀態、機器人 Object3D、可以用滑鼠指的物件
+//   busy / finished              動畫進行中／完成演出結束（顯示完成卡）
+//   reset()                      重新開局（規則與場景都回到初始）
+//   walkable(x, z)               機器人中心能不能站在這裡
+//   carryClear(x, z, heading)    手上的東西會不會撞到東西
+//   nearestSpot(pos)             附近的定點 { id, x, z, faceX, faceZ }
+//   actionAt(spotId, key)        在定點按 'e'／'q' 會做什麼 { kind, label, ok }
+//   focus(pos)                   在維修區時鏡頭要拉近的位置 { x, z }，不在就 null
+//   begin(action, pose)          站好後開始動作，回傳 { duration, at?, button? }；at 時呼叫 apply(action)
+//   apply(action) / workingText(action)
+//   exitPrompt(pos) / exit()     出口提示與完成
+//   update(dt, ctx)              每一格：ctx = { time, pose, reach, press, action, current }
+//   ui(pos)                      { panel, objective, status, readout, hand, log }
+//   labels(pos)                  [{ key, text, cls, at: [x, y, z], show }]
+//   hover(object)                滑鼠指到的物件 → 提示文字
+//   dispose()
+import level11 from './1-1/index.js';
+import level12 from './1-2/index.js';
+
+export const LEVELS = [level11, level12];

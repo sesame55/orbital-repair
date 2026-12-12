@@ -17,6 +17,9 @@ export const MODEL_NODES = {
   'parts-cart': ['slot-spare', 'slot-removed', 'tray-lamp-spare', 'tray-lamp-removed'],
   'exit-door': ['door-frame', 'door-left', 'door-right', 'door-lamp'],
   'test-console': ['console-button', 'console-lamp'],
+  'power-cabinet': ['bay-fuse', 'bay-relay', 'tp-1', 'tp-2', 'tp-3'],
+  'platform-gate': ['gate-left', 'gate-right', 'gate-lamp', 'motor-box', 'motor-connector', 'tp-4'],
+  'parts-modules': ['fuse-module', 'relay-module'],
 };
 
 const PLACEHOLDERS = {
@@ -26,6 +29,9 @@ const PLACEHOLDERS = {
   'parts-cart': partsCartPlaceholder,
   'exit-door': exitDoorPlaceholder,
   'test-console': testConsolePlaceholder,
+  'power-cabinet': powerCabinetPlaceholder,
+  'platform-gate': platformGatePlaceholder,
+  'parts-modules': partsModulesPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -103,7 +109,7 @@ export function box(w, h, d, material, x = 0, y = 0, z = 0) {
 function named(name, ...children) {
   const g = new THREE.Group();
   g.name = name;
-  g.add(...children);
+  if (children.length) g.add(...children);
   return g;
 }
 
@@ -302,3 +308,98 @@ export function testConsolePlaceholder() {
   root.add(button, lamp);
   return root;
 }
+
+const lampMat = () => mat('#555', { emissive: '#000' });
+
+export function powerCabinetPlaceholder() {
+  // 原點在底面中心；寬 2.2 × 高 1.4 × 深 1.0 m，正面朝 +Z。
+  // 正面兩個零件匣槽，槽口中心 x = ±0.5、高 0.42；槽位定位點是零件匣插好時的原點（插入端）。
+  const root = new THREE.Group();
+  root.name = 'power-cabinet';
+  const body = mat(C.teal), trim = mat(C.graphite), dark = mat('#0b1419');
+  root.add(
+    box(2.2, 0.2, 1.0, trim, 0, 0.1, 0), // 底座
+    box(2.2, 0.72, 1.0, body, 0, 1.04, 0), // 上半部
+    box(2.2, 1.4, 0.08, body, 0, 0.7, -0.46), // 背板
+    box(0.1, 0.5, 1.0, body, -1.05, 0.43, 0), // 左側
+    box(0.1, 0.5, 1.0, body, 1.05, 0.43, 0), // 右側
+    box(0.12, 0.5, 1.0, body, 0, 0.43, 0), // 中間隔板
+    box(0.46, 0.36, 0.86, dark, -0.5, 0.42, -0.02), // 槽內
+    box(0.46, 0.36, 0.86, dark, 0.5, 0.42, -0.02),
+    box(2.24, 0.05, 0.04, mat(C.yellow), 0, 1.2, 0.51),
+  );
+  for (const x of [-0.5, 0.5]) root.add(box(0.52, 0.42, 0.03, trim, x, 0.42, 0.5)); // 槽口框
+  for (const [x, name] of [[-0.5, 'fuse'], [0.5, 'relay']]) {
+    const bay = named(`bay-${name}`);
+    bay.position.set(x, 0.42, -0.05);
+    root.add(bay);
+  }
+  // 量測點：T1 在左側面，T2／T3 在各自槽口上方
+  const tp = (name, w, h, d) => named(name, box(w, h, d, lampMat()));
+  const tp1 = tp('tp-1', 0.03, 0.12, 0.12);
+  tp1.position.set(-1.11, 0.9, 0.05);
+  const tp2 = tp('tp-2', 0.12, 0.12, 0.03);
+  tp2.position.set(-0.5, 0.82, 0.51);
+  const tp3 = tp('tp-3', 0.12, 0.12, 0.03);
+  tp3.position.set(0.5, 0.82, 0.51);
+  root.add(tp1, tp2, tp3);
+  return root;
+}
+
+export function platformGatePlaceholder() {
+  // 原點在閘門開口底邊中心、牆面上（z = 0 是後牆正面），+Z 朝房間。
+  // 開口寬 2.7 × 高 2.6 m；兩扇門各寬 1.35，往兩側滑開 1.35 m。馬達箱在開口右邊 x = +2.15。
+  const root = new THREE.Group();
+  root.name = 'platform-gate';
+  const frame = mat(C.graphite), leafMat = mat('#4a5257', { metalness: 0.6, roughness: 0.5 });
+  root.add(
+    box(0.2, 2.75, 0.3, frame, -1.45, 1.375, 0.05),
+    box(0.2, 2.75, 0.3, frame, 1.45, 1.375, 0.05),
+    box(3.1, 0.2, 0.3, frame, 0, 2.7, 0.05),
+  );
+  for (const [name, s] of [['gate-left', -1], ['gate-right', 1]]) {
+    const leaf = named(name,
+      box(1.33, 2.55, 0.08, leafMat, 0, 1.3, 0),
+      box(1.33, 0.18, 0.09, mat(C.yellow), 0, 0.35, 0),
+      box(0.06, 2.4, 0.1, mat('#1b2328'), -s * 0.62, 1.3, 0));
+    leaf.position.set(s * 0.675, 0, -0.05);
+    root.add(leaf);
+  }
+  const gateLamp = named('gate-lamp', box(0.6, 0.08, 0.06, lampMat()));
+  gateLamp.position.set(0, 2.62, 0.22);
+  root.add(gateLamp);
+  // 馬達箱：接頭在正面，插好時原點在插座口；鬆脫時程式沿 +Z 拉出一點
+  const motor = named('motor-box',
+    box(0.8, 1.0, 0.5, mat(C.teal), 0, 0.5, 0.25),
+    box(0.84, 0.08, 0.54, frame, 0, 1.02, 0.25),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.3, 20).rotateZ(Math.PI / 2), mat(C.copper, { metalness: 0.8 })).translateY(1.25).translateZ(0.2));
+  motor.position.set(2.15, 0, 0);
+  const plug = named('motor-connector',
+    box(0.18, 0.12, 0.1, mat('#1b2328'), 0, 0, 0.05),
+    box(0.06, 0.06, 0.18, mat('#2a2a2a'), 0, 0, 0.18));
+  plug.position.set(2.0, 0.62, 0.5);
+  const tp4 = named('tp-4', box(0.12, 0.12, 0.03, lampMat()));
+  tp4.position.set(2.3, 0.78, 0.51);
+  root.add(motor, plug, tp4);
+  return root;
+}
+
+export function partsModulesPlaceholder() {
+  // 兩個零件匣，原點都在插入端（後端）中心，沿 +Z 延伸 0.5 m；寬 0.44 × 高 0.34。
+  const root = new THREE.Group();
+  root.name = 'parts-modules';
+  const make = (name, accent, top) => {
+    const g = named(name,
+      box(0.44, 0.34, 0.48, mat('#5b6468', { metalness: 0.5 }), 0, 0, 0.24),
+      box(0.46, 0.36, 0.04, mat(C.graphite), 0, 0, 0.5),
+      box(0.22, 0.05, 0.05, mat(accent), 0, 0, 0.54),
+      top);
+    return g;
+  };
+  const cartridge = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 16).rotateX(Math.PI / 2), mat('#d9c9a0'));
+  cartridge.position.set(0, 0.19, 0.24);
+  const coilBox = box(0.26, 0.1, 0.26, mat(C.copper, { metalness: 0.7 }), 0, 0.2, 0.24);
+  root.add(make('fuse-module', C.amber, cartridge), make('relay-module', '#62f3eb', coilBox));
+  return root;
+}
+

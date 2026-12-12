@@ -3,7 +3,7 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, actionAt, take, put, test, activate, complete, bridgePassable, repairHint, faultyCoil,
-} from '../src/state.js';
+} from '../src/levels/1-1/state.js';
 
 /** 把一枚線圈從 from 搬到 to。 */
 function move(s, from, to) {

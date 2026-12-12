@@ -1,3 +1,5 @@
+import { HOLD } from '../../robot.js';
+
 // 關卡 1-1 的空間配置（公尺，three.js 座標：+Y 朝上，+Z 朝鏡頭）。
 
 // minX…maxZ：機器人中心可以到的範圍（機身斜著時四角也不會碰到牆）；wallZ：後牆正面
@@ -72,8 +74,6 @@ export function walkable(x, z, passable) {
   return true;
 }
 
-// 機器人拿線圈的位置：夾在兩支夾臂之間，軸向朝前。center 是線圈中心在機身前方的距離。
-export const HOLD = { center: 0.7, up: 0.42, half: 0.272, radius: 0.24 };
 
 /** 機器人在 (x, z)、朝向 heading 時，手上的線圈會不會撞到牆、護欄、貨箱、控制箱、推車或測試台。 */
 export function coilClear(x, z, heading) {

@@ -29,6 +29,10 @@ h1, h2, h3, p { margin: 0; }
   color: var(--amber); font-size: 0.9rem;
 }
 .chip.ok { color: var(--cyan); }
+#level {
+  font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 8px;
+}
 
 button {
   font: inherit; color: inherit; background: #152631; border: 1px solid var(--line); border-radius: 8px;
@@ -74,7 +78,12 @@ kbd {
 .label.ok { color: var(--cyan); }
 /* 機器人頭上的動作提示 */
 .label.act { color: var(--cyan); background: #081820ee; }
+.label.act { white-space: pre; text-align: center; }
 .label.act.muted { color: var(--muted); border-style: dashed; }
+/* 量測點讀數 */
+.label.small { font-size: 0.75rem; padding: 1px 6px; }
+.label.bad { color: #ff7a5c; }
+.label.dim { color: var(--muted); }
 .label[hidden] { display: none; }
 
 #tooltip {
@@ -89,7 +98,7 @@ kbd {
   padding: 24px 28px; background: #101e28f2; border: 1px solid #597986; border-radius: 14px;
   display: grid; gap: 10px; text-align: center; box-shadow: 0 20px 90px #0009;
 }
-.done-card button { justify-self: center; }
+.done-buttons { display: flex; gap: 10px; justify-content: center; }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; background: #081018; color: var(--muted);

@@ -3,25 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>軌道維修日誌 · 1-1 雙線圈控制箱</title>
+    <title>軌道維修日誌</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="view" aria-label="七號月台遊戲場景"></canvas>
+    <canvas id="view" aria-label="遊戲場景"></canvas>
     <div id="labels" aria-hidden="true">
-      <span class="label" id="label-box">控制箱</span>
-      <span class="label ok" id="label-exit">對岸艙門</span>
       <span class="label act" id="label-act"></span>
     </div>
     <div id="tooltip" hidden></div>
 
     <header class="top">
       <div>
-        <div class="eyebrow">汐環 · 七號月台 · 1-1</div>
+        <div class="eyebrow" id="eyebrow"></div>
         <h1>軌道維修日誌</h1>
       </div>
       <div class="top-right">
-        <span id="status" class="chip">平台離線</span>
+        <select id="level" aria-label="選擇關卡"></select>
+        <span id="status" class="chip"></span>
         <button id="reset" type="button">重玩</button>
       </div>
     </header>
@@ -33,25 +32,28 @@
 
     <aside id="repair" hidden aria-labelledby="repair-title">
       <div class="panel-head">
-        <h2 id="repair-title">雙線圈控制箱</h2>
+        <h2 id="repair-title"></h2>
       </div>
       <p class="readout" id="readout" role="status"></p>
       <p class="spares">手上：<span id="hand"></span></p>
       <h3>維修紀錄</h3>
       <ol id="log"></ol>
-      <p class="tip">走到插槽、推車格位或測試台前按 E · 一次只能拿一枚線圈 · 指向線圈查看位置</p>
+      <p class="tip" id="repair-tip"></p>
     </aside>
 
     <div id="done" hidden>
       <div class="done-card">
-        <div class="eyebrow">維修紀錄 · 第 1 頁</div>
-        <h2>磁浮線恢復通車</h2>
-        <p>首班補給車正在進站。</p>
-        <button id="again" type="button" class="primary">再玩一次</button>
+        <div class="eyebrow" id="done-eyebrow"></div>
+        <h2 id="done-title"></h2>
+        <p id="done-text"></p>
+        <div class="done-buttons">
+          <button id="again" type="button">再玩一次</button>
+          <button id="next" type="button" class="primary">下一關</button>
+        </div>
       </div>
     </div>
 
-    <footer class="keys">WASD／方向鍵 移動 · E 互動 · 拖曳旋轉 · 滾輪縮放</footer>
+    <footer class="keys">WASD／方向鍵 移動 · E 互動 · Q 測電筆 · 拖曳旋轉 · 滾輪縮放</footer>
     <div id="loading">載入中…</div>
     <script type="module" src="/src/main.js"></script>
   </body>
