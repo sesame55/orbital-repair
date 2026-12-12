@@ -145,6 +145,10 @@ export function createLevel(scene, assets) {
     robot: bot.root,
     pickables: [],
     targets: [
+      // 螺絲頭、驅動輪從正面點也要走到對的定點（只看輸送帶整台時，正面一律算「皮帶前」）
+      { object: screws.F, spots: ['adjF'] },
+      { object: screws.B, spots: ['adjB'] },
+      { object: node('drive-roller'), spots: ['ruler'] },
       { object: belt, spots: ['adjF', 'adjB', 'belt', 'ruler'] },
       { object: sw, spots: ['console'] },
     ],
