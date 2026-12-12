@@ -7,6 +7,7 @@
 //   張力 = 50 + 4 ×（前 + 後）N，標準 45–55 N；
 //   對位 = 3 ×（前 − 後）mm，要 0 mm。
 // 用張力計（皮帶前 Q）和對位尺（驅動輪那端 Q）量，兩項都對了試運轉才送得到。
+// 儀器量過一次就夾在原位，之後轉螺絲時讀數即時更新，不用來回走。
 
 export const SCREWS = { adjF: 'F', adjB: 'B' };
 export const SCREW_NAME = { F: '前側調整螺絲', B: '後側調整螺絲' };
@@ -46,8 +47,8 @@ export function createState({ puzzle, random = Math.random } = {}) {
   return {
     screw: { F: p.F, B: p.B },
     start: { F: p.F, B: p.B }, // 開局的位置：畫面只顯示「從開始轉了幾圈」，不透露正確位置
-    tension: null, // 張力計讀數（N）；調過螺絲就要重量
-    align: null, // 對位尺讀數（mm）；調過螺絲就要重量
+    tension: null, // 張力計讀數（N）；量過一次之後即時更新
+    align: null, // 對位尺讀數（mm）；量過一次之後即時更新
     runs: 0,
     fails: 0,
     running: false, // 試運轉中（演出結束由控制器呼叫 stop）
@@ -83,16 +84,20 @@ export function actionAt(state, spot, key = 'e') {
   return null;
 }
 
-/** 轉一圈調整螺絲：dir = 1 推出、-1 收回。調過之後兩個讀數都要重量。 */
+/** 轉一圈調整螺絲：dir = 1 推出、-1 收回。已經夾上的儀器讀數跟著更新。 */
 export function turn(state, spot, dir) {
   const a = actionAt(state, spot, dir > 0 ? 'e' : 'q');
   if (!a?.ok || a.kind !== 'turn') return false;
   const s = SCREWS[spot];
   state.screw[s] += dir;
-  state.tension = null;
-  state.align = null;
+  if (state.tension !== null) state.tension = tensionOf(state);
+  if (state.align !== null) state.align = ALIGN_PER_TURN * skewOf(state);
   state.touched = true;
-  state.log.push(`${SCREW_NAME[s]}${dir > 0 ? '推出' : '收回'}一圈（從開始算${turnedText(state, s)}）。`);
+  const read = [
+    state.tension !== null ? `張力 ${state.tension} N` : null,
+    state.align !== null ? `對位 ${alignText(state.align)}` : null,
+  ].filter(Boolean);
+  state.log.push(`${SCREW_NAME[s]}${dir > 0 ? '推出' : '收回'}一圈（從開始算${turnedText(state, s)}）。${read.length ? `${read.join('、')}。` : ''}`);
   return true;
 }
 
@@ -171,29 +176,19 @@ export function repairHint(state) {
   if (state.running) return '試運轉中，看貨箱怎麼走。';
   if (!state.runs) return '先到控制台按 E 試運轉一次，看貨箱怎麼走。';
   const note = state.lastRun && RUN_NOTE[state.lastRun.result] ? RUN_NOTE[state.lastRun.result] : '';
-  const rule = '兩支螺絲一起轉只改鬆緊；只轉一支，鬆緊和對位都會變。';
-  // 失敗兩次以上：直接告訴玩家兩支螺絲各要轉幾圈
-  if (state.fails >= 2 && (state.screw.F || state.screw.B)) {
-    return `${note}試試：${turnsText('F', -state.screw.F)}、${turnsText('B', -state.screw.B)}。`;
-  }
+  const rule = '兩支同方向轉只改鬆緊（每圈 4 N）；一支推出、一支收回同樣圈數只改對位（每對 6 mm），鬆緊不變。';
   if (state.tension === null) {
-    return `${note}站到皮帶前按 Q，用張力計量鬆緊（標準 ${TENSION.min}–${TENSION.max} N）。${state.touched && state.runs ? '調過螺絲就要重量。' : ''}`;
+    return `${note}站到皮帶前按 Q，用張力計量鬆緊（標準 ${TENSION.min}–${TENSION.max} N）。量過之後讀數會一直顯示。`;
   }
-  if (state.align === null) return `${note}張力 ${state.tension} N。到驅動輪那一端按 Q，用對位尺量兩輪平不平行。`;
+  if (state.align === null) return `${note}張力 ${state.tension} N。到驅動輪那一端按 Q，用對位尺量兩輪平不平行。量過之後讀數會一直顯示。`;
   const tOk = tensionOk(state.tension);
   if (tOk && state.align === 0) return `張力 ${state.tension} N、兩輪平行。到控制台按 E 試運轉。`;
-  const parts = [];
-  if (!tOk) {
-    parts.push(state.tension < TENSION.min
-      ? `張力 ${state.tension} N 太鬆：推出螺絲（E）拉緊，每圈 +${TENSION.perTurn} N`
-      : `張力 ${state.tension} N 太緊：收回螺絲（Q）放鬆，每圈 −${TENSION.perTurn} N`);
-  }
-  if (state.align) {
-    parts.push(state.align > 0
-      ? `${alignText(state.align)}：收回前側或推出後側，每圈 ${ALIGN_PER_TURN} mm`
-      : `${alignText(state.align)}：收回後側或推出前側，每圈 ${ALIGN_PER_TURN} mm`);
-  }
-  return `${parts.join('；')}。${rule}`;
+  // 兩個讀數都有了：由讀數算出兩支各要轉幾圈（前 + 後 = 張力差 ÷ 4，前 − 後 = 對位 ÷ 3）
+  const sum = (state.tension - TENSION.base) / TENSION.perTurn;
+  const diff = state.align / ALIGN_PER_TURN;
+  const F = (sum + diff) / 2, B = (sum - diff) / 2;
+  const word = state.tension < TENSION.min ? '太鬆' : state.tension > TENSION.max ? '太緊' : '正常';
+  return `張力 ${state.tension} N（${word}）、對位 ${alignText(state.align)}。照讀數算：${turnsText('F', -F)}、${turnsText('B', -B)}。${rule}`;
 }
 
 export function objective(state, { nearMachine }) {

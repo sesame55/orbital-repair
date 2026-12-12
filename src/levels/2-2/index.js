@@ -153,6 +153,17 @@ export default {
             show: live && inZone,
             click: { spot: 'ruler', key: 'q' },
           },
+          // 站在螺絲前（鏡頭拉近、看不到皮帶中間和左端）：把夾著的儀器讀數也標在從動輪上
+          {
+            key: 'screw-readings',
+            text: [
+              t === null ? '張力 ？' : `張力 ${t} N`,
+              mm === null ? '對位 ？' : `對位 ${G.alignText(mm)}`,
+            ].join(' · '),
+            cls: `small ${t !== null && mm !== null && G.tensionOk(t) && mm === 0 ? 'ok' : t === null && mm === null ? 'dim' : ''}`,
+            at: [P.F.x + 0.2, P.B.y + 0.35, BELT.z],
+            show: live && atScrews(pos),
+          },
           // 螺絲：顯示從開始轉了幾圈（站在螺絲前時才顯示，免得畫面太擠）
           ...['F', 'B'].map((s) => ({
             key: `screw-${s}`,

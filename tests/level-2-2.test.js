@@ -31,16 +31,37 @@ it('隨機產生的題目：鬆緊不對、兩輪也不平行', () => {
   }
 });
 
-it('張力計和對位尺的讀數；調過螺絲就要重量', () => {
+it('張力計和對位尺的讀數；量過之後轉螺絲讀數即時更新', () => {
   const s = fresh();
+  turn(s, 'adjB', 1);
+  assert.equal(s.tension, null, '還沒量過就沒有讀數');
+  turn(s, 'adjB', -1);
   assert.equal(measureTension(s), 42);
   assert.equal(measureAlign(s), -12);
   assert.equal(alignText(-12), '後側超前 12 mm');
   turn(s, 'adjF', 1);
-  assert.equal(s.tension, null);
-  assert.equal(s.align, null);
-  assert.equal(measureTension(s), 46);
-  assert.equal(measureAlign(s), -9);
+  assert.equal(s.tension, 46);
+  assert.equal(s.align, -9);
+});
+
+it('提示照讀數算出兩支各要轉幾圈，照做能過關（各種起始位置）', () => {
+  for (let F = -4; F <= 4; F++) {
+    for (let B = -4; B <= 4; B++) {
+      if (Math.abs(F + B) < 2 || F === B) continue;
+      const s = createState({ puzzle: { F, B } });
+      run(s);
+      measureTension(s);
+      measureAlign(s);
+      const m = repairHint(s).match(/照讀數算：前側調整螺絲(推出|收回|不用動) ?(\d*)[^、]*、後側調整螺絲(推出|收回|不用動) ?(\d*)/);
+      assert.ok(m, `提示沒有給圈數：${repairHint(s)}`);
+      const n = (verb, k) => (verb === '推出' ? +k : verb === '收回' ? -k : 0);
+      turns(s, 'adjF', n(m[1], m[2]));
+      turns(s, 'adjB', n(m[3], m[4]));
+      assert.equal(s.tension, 50, `前 ${F} 後 ${B}`);
+      assert.equal(s.align, 0);
+      assert.equal(run(s).result, 'ok');
+    }
+  }
 });
 
 it('按鍵：螺絲 E 推出、Q 收回；張力計和對位尺都是 Q；控制台是 E', () => {
@@ -101,8 +122,8 @@ it('提示：還沒試運轉先叫玩家試；失敗兩次後直接說各轉幾�
   assert.match(repairHint(s), /對位尺/);
   measureAlign(s);
   assert.match(repairHint(s), /太鬆/);
-  run(s);
   assert.match(repairHint(s), /前側調整螺絲推出 3 圈.*後側調整螺絲收回 1 圈/);
+  assert.match(repairHint(s), /一支推出、一支收回/);
 });
 
 it('螺絲圈數：只顯示從開始轉了幾圈，不透露正確位置', async () => {
