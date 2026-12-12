@@ -27,6 +27,8 @@ export const MODEL_NODES = {
   'freight-lift': ['lift-deck', 'slot-L3', 'slot-L2', 'slot-L1', 'slot-R1', 'slot-R2', 'slot-R3', 'gauge-left', 'gauge-right', 'lift-lamp'],
   'cargo-crates': ['cargo-crate', 'counterweight'],
   conveyor: ['belt-surface', 'drive-roller', 'idler-roller', 'adjuster-front', 'adjuster-back', 'belt-lamp'],
+  'sorting-arm': ['arm-base', 'arm-shoulder', 'arm-elbow', 'arm-gripper', 'arm-lamp', 'motor-1', 'motor-2', 'motor-3', 'cover-1', 'cover-2', 'cover-3', 'plug-1', 'plug-2', 'plug-3'],
+  'sort-station': ['sort-bin', 'bin-stripe', 'pickup-pad', 'zero-panel', 'zero-dial', 'zero-lamp'],
 };
 
 const PLACEHOLDERS = {
@@ -46,6 +48,8 @@ const PLACEHOLDERS = {
   'freight-lift': freightLiftPlaceholder,
   'cargo-crates': cargoCratesPlaceholder,
   conveyor: conveyorPlaceholder,
+  'sorting-arm': sortingArmPlaceholder,
+  'sort-station': sortStationPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -627,5 +631,99 @@ export function conveyorPlaceholder() {
     screw.position.set(2.9, 0.77, z);
     root.add(screw);
   }
+  return root;
+}
+
+export function sortingArmPlaceholder() {
+  // 原點在地面、底座中心。底座高 0.6、半徑 0.45；arm-base 在 y = 0.6，繞 Y 轉（0 時手臂朝 +X）。
+  // arm-shoulder 在 arm-base 上 0.25（離地 0.85），arm-elbow 在肩往 +X 0.8，arm-gripper 在肘往 +X 0.8；
+  // 三個都繞自己的 Z 轉。夾爪沿 +X 長 0.2（程式會轉成朝下）。
+  // 底座前方三個接線盒 junction-1..3 在 θ = -130°、-90°、-50°（θ 從 +X 往 -Z 量），正面朝外；
+  // 每個裡面有 plug-k（繞自己的 Z 轉 180° 表示反插）和 cover-k（左緣鉸鏈，繞 Y 往外打開）。
+  const root = new THREE.Group();
+  root.name = 'sorting-arm';
+  const steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 }), trim = mat(C.graphite), body = mat(C.teal);
+  const cyl = (r, h, m) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), m);
+  const ped = cyl(0.45, 0.6, trim);
+  ped.position.y = 0.3;
+  root.add(ped);
+  const m1 = named('motor-1', cyl(0.32, 0.12, mat('#3a4247', { metalness: 0.5 })));
+  m1.position.y = 0.52;
+  root.add(m1);
+  const baseNode = named('arm-base', box(0.5, 0.25, 0.42, body, 0, 0.125, 0));
+  baseNode.position.y = 0.6;
+  const lamp = named('arm-lamp', box(0.04, 0.05, 0.2, lampMat()));
+  lamp.position.set(-0.26, 0.15, 0);
+  baseNode.add(lamp);
+  const motorZ = (name, r) => {
+    const m = cyl(r, 0.32, mat('#3a4247', { metalness: 0.5 }));
+    m.rotation.x = Math.PI / 2;
+    return named(name, m);
+  };
+  const sh = named('arm-shoulder', motorZ('motor-2', 0.13), box(0.8, 0.13, 0.16, mat(C.yellow), 0.4, 0, 0));
+  sh.position.y = 0.25;
+  const el = named('arm-elbow', motorZ('motor-3', 0.1), box(0.8, 0.1, 0.13, mat(C.yellow), 0.4, 0, 0));
+  el.position.x = 0.8;
+  const gr = named('arm-gripper', box(0.1, 0.12, 0.14, trim, 0.05, 0, 0),
+    box(0.12, 0.03, 0.5, steel, 0.16, 0, 0)); // 夾板（貨箱寬 0.44）
+  gr.position.x = 0.8;
+  el.add(gr);
+  sh.add(el);
+  baseNode.add(sh);
+  root.add(baseNode);
+  [-130, -90, -50].forEach((deg, i) => {
+    const k = i + 1;
+    const a = (deg * Math.PI) / 180;
+    const j = named(`junction-${k}`,
+      box(0.24, 0.22, 0.1, trim, 0, 0, 0.05),
+      box(0.12, 0.12, 0.02, mat('#0b1419'), 0, 0, 0.1),
+      box(0.12, 0.02, 0.02, mat(C.yellow), 0, 0.075, 0.1)); // 插座上緣的色條
+    j.position.set(0.5 * Math.cos(a), 0.32, -0.5 * Math.sin(a));
+    j.rotation.y = a + Math.PI / 2;
+    const plug = named(`plug-${k}`, box(0.1, 0.1, 0.06, mat('#2b3338'), 0, 0, 0.03),
+      box(0.1, 0.02, 0.065, mat(C.yellow), 0, 0.04, 0.03)); // 接頭上的色條：和插座對齊才是插對
+    plug.position.z = 0.1;
+    const cover = named(`cover-${k}`, box(0.24, 0.22, 0.02, body, 0.12, 0, 0));
+    cover.position.set(-0.12, 0, 0.18);
+    j.add(plug, cover);
+    root.add(j);
+  });
+  return root;
+}
+
+export function sortStationPlaceholder() {
+  // 三種，程式各自複製來擺：
+  // sort-bin：籃子，原點在底面中心，0.56 × 0.55（高）× 0.56；bin-stripe 是 +Z 面上的色條（程式染色）。
+  // pickup-pad：取件台，原點在底面中心，0.64 × 0.5 × 0.64，頂面 0.5。
+  // zero-panel：校準盤，原點在底面中心，正面朝 +Z；zero-dial 繞 Z 轉（指針朝上是 0°），zero-lamp 是燈。
+  const root = new THREE.Group();
+  const trim = mat(C.graphite), body = mat(C.teal);
+  const bin = named('sort-bin',
+    box(0.56, 0.12, 0.56, trim, 0, 0.06, 0),
+    box(0.56, 0.55, 0.04, body, 0, 0.275, -0.26),
+    box(0.56, 0.55, 0.04, body, 0, 0.275, 0.26),
+    box(0.04, 0.55, 0.56, body, -0.26, 0.275, 0),
+    box(0.04, 0.55, 0.56, body, 0.26, 0.275, 0));
+  const stripe = named('bin-stripe', box(0.5, 0.06, 0.02, lampMat()));
+  stripe.position.set(0, 0.45, 0.29);
+  bin.add(stripe);
+  const pad = named('pickup-pad',
+    box(0.64, 0.46, 0.64, trim, 0, 0.23, 0),
+    box(0.6, 0.04, 0.6, mat('#4a5257', { metalness: 0.6 }), 0, 0.48, 0),
+    box(0.64, 0.03, 0.04, mat(C.yellow), 0, 0.47, 0.31));
+  const panel = named('zero-panel',
+    box(0.3, 0.8, 0.25, trim, 0, 0.4, 0),
+    box(0.4, 0.4, 0.3, body, 0, 1.0, 0),
+    box(0.3, 0.3, 0.01, mat(C.cream), 0, 1.0, 0.155));
+  const dial = named('zero-dial',
+    new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 20).rotateX(Math.PI / 2), mat(C.graphite)),
+    box(0.02, 0.1, 0.02, mat(C.amber), 0, 0.05, 0.02));
+  dial.position.set(0, 1.0, 0.17);
+  const zl = named('zero-lamp', box(0.2, 0.04, 0.02, lampMat()));
+  zl.position.set(0, 0.75, 0.13);
+  panel.add(dial, zl);
+  pad.position.x = 1;
+  panel.position.x = 2;
+  root.add(bin, pad, panel);
   return root;
 }

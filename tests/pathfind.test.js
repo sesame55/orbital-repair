@@ -102,3 +102,13 @@ it('2-2：從起點走得到每個定點，各定點之間也走得到', async (
   }
   for (const s of L22.SPOTS) assert.equal(L22.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
 });
+
+it('2-3：從起點走得到每個定點，三個接線盒、熱像儀、校準盤、控制台之間也走得到', async () => {
+  const L23 = await import('../src/levels/2-3/layout.js');
+  reachAll(L23, L23.walkable, L23.START);
+  const byId = Object.fromEntries(L23.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['j1', 'j3'], ['thermal', 'j2'], ['console', 'j1'], ['zero', 'thermal']]) {
+    assert.ok(findPath(byId[a], byId[b], L23.walkable), `從 ${a} 走不到 ${b}`);
+  }
+  for (const s of L23.SPOTS) assert.equal(L23.nearestSpot(s)?.id, s.id, `${s.id} 站上去認不出來`);
+});
