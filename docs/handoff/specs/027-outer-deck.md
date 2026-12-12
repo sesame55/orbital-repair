@@ -1,6 +1,6 @@
 # 027 外壁甲板結構（氣密艙外殼、甲板護欄、燈柱）
 
-- 狀態：待製作
+- 狀態：已交付
 - 檔案：`models-src/outer-deck.glb`（原始檔；遊戲用的壓縮版 `assets/models/outer-deck.glb` 由 Claude 產生）
 - 對應關卡：第 3 區 外壁（3-1 到 3-4），見 `docs/handoff/station-layout.md`
 
@@ -85,4 +85,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-13 | v0.2 | 硬表面版 `models-src/outer-deck.glb`，4 個根節點，67,908 三角面，貼圖 512 × 512，全組外框 12.300 × 4.409 × 5.832 m。已於 Blender 重匯，待遊戲整合。 |

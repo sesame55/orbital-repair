@@ -1,6 +1,6 @@
 # 026 背景房間與佈景（機房、服務艙、電池櫃）
 
-- 狀態：待製作
+- 狀態：已交付
 - 檔案：`models-src/station-backdrops.glb`（原始檔；遊戲用的壓縮版 `assets/models/station-backdrops.glb` 由 Claude 產生）
 - 對應關卡：連續關卡的背景房間（機房、服務艙）和 1-4 的佈景，見 `docs/handoff/station-layout.md`
 
@@ -96,4 +96,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-13 | v0.2 | 硬表面版 `models-src/station-backdrops.glb`，5 個根節點，128,376 三角面，貼圖 512 × 512，螢幕 256 × 256，全組外框 7.940 × 2.780 × 2.181 m。發電機深度 1.503 m。已於 Blender 重匯，待遊戲整合。 |
