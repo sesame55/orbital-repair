@@ -4,6 +4,7 @@
 //
 // 控制器是 main.js 和關卡之間的介面：
 //   start { x, z, heading }      機器人起點
+//   robotY（可省略）             機器人站的高度，例如被平台載著上升時
 //   state / robot / pickables    目前狀態、機器人 Object3D、可以用滑鼠指的物件
 //   busy / finished              動畫進行中／完成演出結束（顯示完成卡）
 //   reset()                      重新開局（規則與場景都回到初始）
@@ -26,5 +27,6 @@
 //   dispose()
 import level11 from './1-1/index.js';
 import level12 from './1-2/index.js';
+import level13 from './1-3/index.js';
 
-export const LEVELS = [level11, level12];
+export const LEVELS = [level11, level12, level13];

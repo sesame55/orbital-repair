@@ -58,3 +58,14 @@ it('1-2：拿著零件匣在配電櫃和兩台推車之間走得到', () => {
     assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], walk, L12.carryClear)), `拿著零件匣從 ${a} 走不到 ${b}`);
   }
 });
+
+it('1-3：空手走得到每個定點，拿著零件在軸承座和推車之間走得到', async () => {
+  const L13 = await import('../src/levels/1-3/layout.js');
+  reachAll(L13, L13.walkable, L13.START);
+  const byId = Object.fromEntries(L13.SPOTS.map((s) => [s.id, s]));
+  for (const [a, b] of [['c1', 'workL'], ['c4', 'partsR'], ['partsL', 'c3'], ['workR', 'c2']]) {
+    const path = findPath(byId[a], byId[b], L13.walkable, L13.carryClear);
+    assert.ok(path && walkAlong(byId[a], path, pathClear(byId[a], byId[b], L13.walkable, L13.carryClear)), `拿著零件從 ${a} 走不到 ${b}`);
+  }
+  assert.ok(L13.onDeck(L13.EXIT), '出口要在平台上');
+});

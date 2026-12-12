@@ -20,6 +20,8 @@ export const MODEL_NODES = {
   'power-cabinet': ['bay-fuse', 'bay-relay', 'tp-1', 'tp-2', 'tp-3'],
   'platform-gate': ['gate-left', 'gate-right', 'gate-lamp', 'motor-box', 'motor-connector', 'tp-4'],
   'parts-modules': ['fuse-module', 'relay-module'],
+  'guide-rail-lift': ['lift-carriage', 'lift-deck', 'seat-1', 'seat-2', 'seat-3', 'seat-4', 'lift-lamp'],
+  'bearing-parts': ['bearing-unit', 'retaining-ring', 'bearing-cover'],
 };
 
 const PLACEHOLDERS = {
@@ -32,6 +34,8 @@ const PLACEHOLDERS = {
   'power-cabinet': powerCabinetPlaceholder,
   'platform-gate': platformGatePlaceholder,
   'parts-modules': partsModulesPlaceholder,
+  'guide-rail-lift': guideRailLiftPlaceholder,
+  'bearing-parts': bearingPartsPlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -403,3 +407,71 @@ export function partsModulesPlaceholder() {
   return root;
 }
 
+export function guideRailLiftPlaceholder() {
+  // 原點在地面、四座軸承座正面那條線的中點；+Z 朝房間。
+  // 四根導軌在 x = -1.8、-0.6、0.6、1.8，軸承座正面在 z = 0，座口中心高 0.42 m（機器人夾臂高度）。
+  // lift-carriage（甲板加四座軸承座）在完成時整組往上升；導軌和頂梁不動。
+  const root = new THREE.Group();
+  root.name = 'guide-rail-lift';
+  const steel = mat('#4a5257', { metalness: 0.6, roughness: 0.45 }), trim = mat(C.graphite), dark = mat('#0b1419');
+  const xs = [-1.8, -0.6, 0.6, 1.8];
+  for (const x of xs) {
+    root.add(box(0.16, 3.6, 0.14, steel, x, 1.8, -0.46)); // 導軌
+    root.add(box(0.3, 0.06, 0.2, trim, x, 0.03, -0.46)); // 導軌底座
+  }
+  root.add(box(4.2, 0.24, 0.3, trim, 0, 3.6, -0.46)); // 頂梁
+  const lamp = named('lift-lamp', box(3.6, 0.06, 0.04, lampMat()));
+  lamp.position.set(0, 3.45, -0.29);
+  root.add(lamp);
+
+  const carriage = named('lift-carriage');
+  root.add(carriage);
+  // 甲板：和地板齊平，前緣黃色警示條
+  const deck = named('lift-deck',
+    box(4.6, 0.024, 1.9, mat('#3a4247', { metalness: 0.5, roughness: 0.6 }), 0, 0.012, 1.0),
+    box(4.6, 0.026, 0.1, mat(C.yellow), 0, 0.013, 1.9));
+  carriage.add(deck);
+  carriage.add(box(4.2, 0.14, 0.12, trim, 0, 0.1, -0.1)); // 連接四座軸承座的橫梁
+  xs.forEach((x, i) => {
+    // 軸承座：方形座體，正面是圓形座口（裡面暗色）
+    carriage.add(box(0.54, 0.54, 0.34, mat(C.teal), x, 0.42, -0.19));
+    const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 24).rotateX(Math.PI / 2), dark);
+    bore.position.set(x, 0.42, -0.16);
+    carriage.add(bore);
+    carriage.add(box(0.08, 0.3, 0.3, steel, x, 0.42, -0.42)); // 和導軌接觸的滑塊
+    const seat = named(`seat-${i + 1}`);
+    seat.position.set(x, 0.42, 0);
+    carriage.add(seat);
+  });
+  return root;
+}
+
+export function bearingPartsPlaceholder() {
+  // 三種零件，原點都在插入端（後端）中心，沿 +Z 延伸；裝進軸承座時由內到外：軸承、固定環、護蓋。
+  const root = new THREE.Group();
+  root.name = 'bearing-parts';
+  const cyl = (r, len, material, z) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28).rotateX(Math.PI / 2), material);
+    m.position.z = z;
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  const steel = mat('#b8bfc4', { metalness: 0.8, roughness: 0.3 });
+  // 軸承：直徑 0.36、長 0.26，外環鋼、內環黃銅、中間軸孔暗色
+  const bearing = named('bearing-unit',
+    cyl(0.18, 0.26, steel, 0.13),
+    cyl(0.11, 0.27, mat(C.copper, { metalness: 0.8, roughness: 0.35 }), 0.13),
+    cyl(0.05, 0.28, mat('#0b1419'), 0.13));
+  // 固定環：外徑 0.38、厚 0.04 的開口環
+  const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.025, 10, 32, Math.PI * 1.85), mat(C.yellow, { metalness: 0.5 }));
+  ringMesh.position.z = 0.02;
+  ringMesh.castShadow = true;
+  const ring = named('retaining-ring', ringMesh);
+  // 護蓋：0.44 × 0.44、厚 0.05 的方板，四角螺栓、中間圓形觀察窗
+  const cover = named('bearing-cover',
+    box(0.44, 0.44, 0.05, mat(C.teal), 0, 0, 0.025),
+    cyl(0.1, 0.055, mat('#1b2a33'), 0.03));
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) cover.add(box(0.04, 0.04, 0.02, steel, dx * 0.17, dy * 0.17, 0.06));
+  root.add(bearing, ring, cover);
+  return root;
+}
