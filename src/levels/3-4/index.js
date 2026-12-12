@@ -9,7 +9,7 @@ import {
 
 const TIMED = {
   measure: { duration: 1.6, at: 0.9 },
-  fix: { duration: 2.6, at: 1.9 },
+  fix: { duration: 2.6, at: 0.73 },
   power: { duration: 1.0, at: 0.55, button: true },
 };
 
