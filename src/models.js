@@ -9,6 +9,9 @@ export const MODEL_NODES = {
   'robot-y07': [
     'chassis', 'track-left', 'track-right', 'shell', 'head',
     'eye-left', 'eye-right', 'arm-left', 'arm-right', 'antenna-lamp',
+    'arm-left-extend', 'arm-right-extend', 'gripper-left', 'gripper-right',
+    'arm-left-stage-1', 'arm-left-stage-2', 'arm-left-stage-3',
+    'arm-right-stage-1', 'arm-right-stage-2', 'arm-right-stage-3',
   ],
   'parts-cart': ['slot-spare', 'slot-removed', 'tray-lamp-spare', 'tray-lamp-removed'],
   'exit-door': ['door-frame', 'door-left', 'door-right', 'door-lamp'],
@@ -200,10 +203,24 @@ export function robotPlaceholder() {
   const eyeR = named('eye-right', box(0.07, 0.12, 0.03, mat('#62f3eb', { emissive: '#62f3eb' })));
   eyeR.position.set(0.11, 0.0, 0.35);
   head.add(eyeL, eyeR);
-  const armL = named('arm-left', box(0.14, 0.14, 0.42, mat('#dd9a3d'), 0, 0, 0.18));
-  armL.position.set(-0.38, 0.45, 0.1);
-  const armR = named('arm-right', box(0.14, 0.14, 0.42, mat('#dd9a3d'), 0, 0, 0.18));
-  armR.position.set(0.38, 0.45, 0.1);
+  // 伸縮夾臂：節點結構同 v0.2（肩下三節滑套、extend 伸縮、extend 下的夾爪）
+  const arm = (side, s) => {
+    const orange = mat('#dd9a3d'), steel = mat(C.graphite);
+    const root = named(`arm-${side}`, box(0.08, 0.1, 0.18, orange, 0, 0, 0.06));
+    root.position.set(s * 0.237, 0.405, 0.088);
+    for (const k of [1, 2, 3]) {
+      const w = 0.06 - 0.01 * k;
+      root.add(named(`arm-${side}-stage-${k}`, box(w, w, 0.19, steel, s * 0.032, 0.015, 0.111)));
+    }
+    const gripper = named(`gripper-${side}`,
+      box(0.022, 0.046, 0.074, steel, 0, 0, 0.033),
+      box(0.014, 0.06, 0.03, mat('#2a2f33'), -s * 0.003, 0, 0.064));
+    gripper.position.set(s * 0.037, 0.015, 0.211);
+    root.add(named(`arm-${side}-extend`, box(0.03, 0.036, 0.19, steel, s * 0.032, 0.015, 0.117), gripper));
+    return root;
+  };
+  const armL = arm('left', -1);
+  const armR = arm('right', 1);
   const antenna = named(
     'antenna-lamp',
     box(0.04, 0.14, 0.04, mat(C.graphite), 0, 0.07, 0),

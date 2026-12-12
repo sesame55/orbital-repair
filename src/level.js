@@ -12,7 +12,11 @@ const LID_OPEN = THREE.MathUtils.degToRad(-100);
 const OUT = 0.6; // 線圈從插槽沿 +Z 抽出的距離
 const LIFT = 0.45; // 從推車拿起時先往上抬的高度
 // 夾臂伸長倍率：拿著線圈時伸到線圈中段，動作時再往前伸一點
-const ARM_HOLD = 2.6, ARM_REACH = 1.0;
+// 伸縮夾臂（規格 003 v0.2）：extend 沿局部 +Z 伸出 d，三節滑套各跟 0.25d／0.5d／0.75d。
+// 拿著線圈時伸到夾墊對準線圈中段；動作時再往前探一點。夾爪轉 20° 夾合。
+const ARM_HOLD = HOLD.center - 0.358, ARM_REACH = 0.12, ARM_MAX = 0.5;
+const GRIP_CLOSE = THREE.MathUtils.degToRad(20);
+const STAGE_RATIO = [0.25, 0.5, 0.75];
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -121,8 +125,24 @@ export function createLevel(scene, assets) {
   group.add(robot);
   const antenna = robot.getObjectByName('antenna-lamp');
   ownMaterials(antenna);
-  const arms = ['arm-left', 'arm-right'].map((n) => robot.getObjectByName(n)).filter(Boolean);
-  const armBase = arms.map((a) => a.rotation.x);
+  const arms = [['left', 1], ['right', -1]].map(([side, sign]) => {
+    const node = (n) => robot.getObjectByName(n);
+    const arm = node(`arm-${side}`);
+    if (!arm) return null;
+    return {
+      arm,
+      base: arm.rotation.x,
+      extend: node(`arm-${side}-extend`),
+      stages: [1, 2, 3].map((k) => node(`arm-${side}-stage-${k}`)),
+      gripper: node(`gripper-${side}`),
+      sign,
+    };
+  }).filter(Boolean);
+  for (const a of arms) {
+    a.extendBase = a.extend?.position.z ?? 0;
+    a.stageBase = a.stages.map((n) => n?.position.z ?? 0);
+    a.gripBase = a.gripper?.rotation.y ?? 0;
+  }
   const head = robot.getObjectByName('head');
   const headBase = head?.rotation.x ?? 0;
 
@@ -232,15 +252,16 @@ export function createLevel(scene, assets) {
         coils[carried].rotation.y = hand.yaw;
       }
 
-      // 夾臂：拿著線圈時往前伸長夾住線圈兩側；動作時再伸一點。頭跟著低一點。
-      // （原本的夾臂太短，先用沿 Z 拉長的方式做伸縮，正式的伸縮臂見 feedback/003-robot-y07-r1.md）
+      // 夾臂：拿著線圈時伸出、夾爪夾合在線圈兩側；動作時再往前探。頭跟著低一點。
       const holding = carried || tweens.length ? 1 : 0;
       holdBlend += (holding - holdBlend) * Math.min(1, dt * 6);
-      const stretch = 1 + (ARM_HOLD - 1) * holdBlend + ARM_REACH * reach;
-      arms.forEach((a, i) => {
-        a.scale.z = stretch;
-        a.rotation.x = armBase[i] - 0.08 * reach;
-      });
+      const d = THREE.MathUtils.clamp(ARM_HOLD * holdBlend + ARM_REACH * reach, 0, ARM_MAX);
+      for (const a of arms) {
+        a.arm.rotation.x = a.base - 0.08 * reach;
+        if (a.extend) a.extend.position.z = a.extendBase + d;
+        a.stages.forEach((n, k) => n && (n.position.z = a.stageBase[k] + STAGE_RATIO[k] * d));
+        if (a.gripper) a.gripper.rotation.y = a.gripBase + a.sign * GRIP_CLOSE * holdBlend;
+      }
       if (head) head.rotation.x = headBase + 0.18 * Math.max(reach, press);
 
       // 上蓋：機器人走進維修區就打開

@@ -411,7 +411,7 @@ async function start() {
   const loaded = await Promise.all(names.map(loadModel));
   assets = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   if (import.meta.env.DEV) {
-    window.__orbital = { get state() { return state; }, get action() { return action; }, get busy() { return level.busy; }, assets, robot };
+    window.__orbital = { get state() { return state; }, get action() { return action; }, get busy() { return level.busy; }, get level() { return level; }, camera, assets, robot };
   }
   reset();
   $('loading').hidden = true;
