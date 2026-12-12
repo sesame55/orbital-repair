@@ -108,6 +108,8 @@ export function actionAt(state, spot, key = 'e') {
   const fix = boxFix(state, p);
   if (fix === 'loose') return { kind: 'fix', label: `打開 J${p}，重新插緊接頭 ${state.loose.group}`, ok: true };
   if (fix === 'broken') return { kind: 'fix', label: `打開 J${p}，重新壓接第 ${state.broken.wire} 條`, ok: true };
+  // 兩處都修好了：不要再叫玩家去量
+  if (state.looseFixed && state.brokenFixed) return { kind: 'fix', label: '兩處都修好了：到燈號盤按 E 送電', ok: false };
   if (!state.readings[p]) return { kind: 'fix', label: `還不知道 J${p} 裡哪裡壞：先按 Q 量導通`, ok: false };
   return { kind: 'fix', label: `J${p} 裡看不出要修什麼（前一站還沒量，或故障在別的盒子）`, ok: false };
 }

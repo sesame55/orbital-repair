@@ -106,7 +106,7 @@ export default {
           panel: working,
           objective: G.objective(state, { nearMachine: working }),
           status: {
-            text: state.done ? '任務完成' : state.fixed ? '燈號全亮' : state.powered ? `還有 ${left} 處故障` : '燈號異常',
+            text: state.done ? '任務完成' : state.fixed ? '燈號全亮' : !left ? '修好了，送電確認' : state.powered ? `還有 ${left} 處故障` : '燈號異常',
             ok: state.fixed,
           },
           readout: G.repairHint(state),

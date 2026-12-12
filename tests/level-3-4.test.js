@@ -95,3 +95,13 @@ it('照著提示做，各種題目都修得好', () => {
     assert.ok(steps <= 14, `題目 ${lb} ${bb} ${g} 走了 ${steps} 步`);
   }
 });
+
+it('兩處都修好後，在接線盒前按 E 不再說「先量」，而是說去送電', () => {
+  const s = createState({ puzzle: { loose: { box: 2, group: 'B' }, broken: { box: 3, wire: 3 } } });
+  s.looseFixed = true;
+  s.brokenFixed = true;
+  const a = actionAt(s, 'j3');
+  assert.equal(a.ok, false);
+  assert.match(a.label, /兩處都修好了/);
+  assert.doesNotMatch(a.label, /先按 Q/);
+});
