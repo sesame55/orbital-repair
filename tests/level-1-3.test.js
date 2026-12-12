@@ -144,3 +144,25 @@ it('每一步都有提示', () => {
   toggleDrive(s);
   assert.match(repairHint(s), /護蓋/);
 });
+
+it('拆磨損那座時，拿在手上的護蓋和固定環提示放推車，不是裝回去', () => {
+  const s = createState({ worn: 2 });
+  toggleDrive(s);
+  listen(s, 'c2');
+  toggleDrive(s);
+  take(s, 'c2'); // 護蓋
+  assert.match(repairHint(s), /推車空格（工作推車左格）/);
+  assert.doesNotMatch(repairHint(s), /裝到第 2 座/);
+  put(s, 'workL');
+  take(s, 'c2'); // 固定環
+  assert.match(repairHint(s), /推車空格（工作推車右格）/);
+  put(s, 'workR');
+  take(s, 'c2'); // 磨損的軸承
+  assert.match(repairHint(s), /磨損的軸承/);
+  put(s, 'partsR');
+  take(s, 'partsL'); // 備品
+  assert.match(repairHint(s), /裝到第 2 座/);
+  put(s, 'c2');
+  take(s, 'workR'); // 固定環：這時要裝回去
+  assert.match(repairHint(s), /裝到第 2 座/);
+});

@@ -20,6 +20,7 @@ export default {
   eyebrow: '汐環 · 七號月台 · 1-2',
   title: '月台閘門馬達',
   models: ['power-cabinet', 'platform-gate', 'parts-modules', 'test-console', 'parts-cart', 'robot-y07'],
+  qTool: '測電筆',
   tip: 'E 操作 · Q 用測電筆量電（站在量測點前）· 一次只能拿一個零件匣 · 指向零件匣查看位置',
   done: { eyebrow: '維修紀錄 · 第 2 頁', title: '月台閘門恢復運作', text: '列車進站，乘客開始上車。' },
 

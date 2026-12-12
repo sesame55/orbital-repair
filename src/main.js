@@ -447,6 +447,8 @@ async function loadLevel(index) {
   $('eyebrow').textContent = def.eyebrow;
   $('repair-title').textContent = def.title;
   $('repair-tip').textContent = def.tip;
+  // 底部按鍵說明：Q 在各關用的工具不同（1-1 沒有）
+  $('keys').textContent = ['WASD／方向鍵 或 點地板 移動', 'E／左鍵點設備 互動', ...(def.qTool ? [`Q／右鍵 ${def.qTool}`] : []), '拖曳旋轉', '滾輪縮放'].join(' · ');
   $('done-eyebrow').textContent = def.done.eyebrow;
   $('done-title').textContent = def.done.title;
   $('done-text').textContent = def.done.text;

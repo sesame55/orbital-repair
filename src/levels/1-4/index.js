@@ -16,6 +16,7 @@ export default {
   eyebrow: '汐環 · 七號月台 · 1-4',
   title: '備援電池切換箱',
   models: ['battery-switch-box', 'backup-battery', 'lift-platform', 'platform-gate', 'parts-cart', 'robot-y07'],
+  qTool: '開關轉到「平台」',
   tip: 'E 操作／切換開關轉到「閘門」· Q 切換開關轉到「平台」· 閘門全開會卡住；平台要一直有電 · 電池只夠動兩次，沒電放回充電格',
   done: { eyebrow: '維修紀錄 · 第 4 頁', title: '閘門和平台都到位了', text: '七號月台恢復通行，列車進站。' },
 

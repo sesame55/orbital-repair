@@ -1,6 +1,7 @@
 // 關卡清單（依順序）。每一關匯出一個物件：
 //
-//   { id, eyebrow, title, models: [模型名稱], tip, done: { eyebrow, title, text }, create(scene, assets) → 控制器 }
+//   { id, eyebrow, title, models: [模型名稱], qTool?, tip, done: { eyebrow, title, text }, create(scene, assets) → 控制器 }
+//   qTool：Q／右鍵用的工具或動作名稱（顯示在底部按鍵說明；沒有 Q 動作的關卡省略）
 //
 // 控制器是 main.js 和關卡之間的介面：
 //   start { x, z, heading }      機器人起點

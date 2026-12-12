@@ -18,6 +18,7 @@ export default {
   eyebrow: '汐環 · 七號月台 · 1-3',
   title: '平台導軌軸承',
   models: ['guide-rail-lift', 'bearing-parts', 'test-console', 'parts-cart', 'robot-y07'],
+  qTool: '聽診器',
   tip: 'E 拆裝 · Q 聽診（試運轉中，站在軸承座前）· 拆：護蓋 → 固定環 → 軸承；裝回反過來 · 拆裝前先關閉試運轉',
   done: { eyebrow: '維修紀錄 · 第 3 頁', title: '升降平台恢復運作', text: '導軌安靜下來，平台載著七號上樓。' },
 

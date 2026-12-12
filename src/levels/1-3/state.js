@@ -248,6 +248,12 @@ export function repairHint(state) {
     if (it.type === 'bearing' && it.worn && state.found === state.hand) {
       return `${hold}這是磨損的軸承。放到推車的空格（${CART_NAME[emptyCart(state)] ?? '先騰出一格'}），再拿備品軸承裝回去。`;
     }
+    // 正在拆磨損那座：拆下來的護蓋、固定環先放工作推車，不是裝回去
+    const wornCol = COLUMNS.find((c) => state.found && state.at[slot(c, 'bearing')] === state.found);
+    if (wornCol && it.type !== 'bearing' && !state.at[slot(wornCol, it.type)]) {
+      const free = ['workL', 'workR'].find((p) => !state.at[p]) ?? emptyCart(state);
+      return `${hold}第 ${COLUMN_NO[wornCol]} 座還要繼續拆，先放到推車空格（${free ? CART_NAME[free] : '先騰出一格'}）。`;
+    }
     const open = COLUMNS.find((c) => !state.at[slot(c, 'bearing')] || !state.at[slot(c, 'ring')] || !state.at[slot(c, 'cover')]);
     if (open) {
       const n = COLUMN_NO[open];
