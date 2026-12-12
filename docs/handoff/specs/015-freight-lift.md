@@ -1,6 +1,6 @@
 # 015 貨運升降機
 
-- 狀態：待製作
+- 狀態：v0.1 已交付（待遊戲整合）
 - 檔案：`models-src/freight-lift.glb`（原始檔；遊戲用的壓縮版 `assets/models/freight-lift.glb` 由 Claude 產生）
 - 對應關卡：2-1 貨運升降機
 
@@ -55,4 +55,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-12 | v0.1 | 31,871 三角面，512 × 512 PBR 貼圖，外框 5.739 × 4.408 × 1.453 m（X × Y × Z）。六格滿載時，重匯抽樣檢查 3.4 m 行程與雙向傾斜，未與井架相交。[預覽](../previews/freight-lift.png) · [升起](../previews/freight-lift-raised.png)。 |
