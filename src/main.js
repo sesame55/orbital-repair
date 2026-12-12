@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { loadModel } from './models.js';
 import { buildWorld } from './world.js';
 import { createLevel } from './level.js';
-import { START, BOX, BOX_USE, EXIT, walkable, near } from './layout.js';
+import { START, BOX, EXIT, WORK, walkable, coilClear, near, nearestSpot } from './layout.js';
 import * as G from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,47 +39,46 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
 
 // ---------- 遊戲狀態 ----------
 let state = G.createState();
-let mode = 'explore'; // explore | repair
 const robot = { x: START.x, z: START.z, heading: Math.PI, goal: null };
-const WORK = { x: -1.7, z: -0.3 }; // 維修時機器人退到控制箱右前方，鏡頭從左前方看，不會被擋住
+// 進行中的維修動作：先走到定點站好（approach），再做動作（work）
+let action = null;
 let introT = 0;
 let doneT = -1;
+let workBlend = 0;
 let assets;
 let world;
 let level;
+
+// 各種動作的時間（秒）與狀態在什麼時候改變（at：動作進度 0–1）
+const ACTIONS = {
+  take: { slot: 1.3, cart: 1.0 },
+  put: { slot: 1.3, cart: 1.0 },
+  test: { duration: 1.6, at: 1 },
+  activate: { duration: 1.0, at: 0.6 },
+};
 
 // ---------- 輸入 ----------
 const keys = new Set();
 const MOVE = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (MOVE.includes(k) && mode === 'explore') {
+  if (MOVE.includes(k)) {
     keys.add(k);
     e.preventDefault();
   }
   if (e.repeat) return;
-  if (k === 'e' && mode === 'explore') interact();
-  if (k === 'escape' && mode === 'repair') leaveRepair();
-  if (mode === 'repair') {
-    const button = { 1: 'test', 2: 'swap', 3: 'replace', 4: 'activate' }[k];
-    if (button && !$(button).disabled && !$(button).hidden) $(button).click();
+  if (k === 'e' || k === ' ') {
+    interact();
+    e.preventDefault();
   }
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
-// 拖曳旋轉、滾輪縮放。維修時繞控制箱轉；探索時在預設斜俯視角附近小幅轉動月台。
-// 指向線圈顯示名稱只在維修時。
-const ORBIT_START = { yaw: -0.2, pitch: 0.55, dist: 4.6 };
-const orbit = { ...ORBIT_START };
-// 探索視角：預設約等於原本固定的鏡頭偏移 (2.2, 7.6, 9.8)
+// 拖曳旋轉、滾輪縮放：在預設斜俯視角附近小幅轉動月台。
 const VIEW_START = { yaw: 0.22, pitch: 0.65, dist: 12.6 };
 const view = { ...VIEW_START };
-const LIMITS = {
-  repair: { yaw: [-1.3, 1.3], pitch: [0.05, 1.25], dist: [2.4, 6] },
-  explore: { yaw: [-0.55, 0.95], pitch: [0.4, 1.05], dist: [9, 15] },
-};
-const activeView = () => (mode === 'repair' ? orbit : view);
+const LIMITS = { yaw: [-0.55, 0.95], pitch: [0.4, 1.05], dist: [9, 15] };
 let drag = null;
 const pointer = new THREE.Vector2(9, 9);
 const raycaster = new THREE.Raycaster();
@@ -93,9 +92,8 @@ canvas.addEventListener('pointermove', (e) => {
   $('tooltip').style.left = `${e.clientX}px`;
   $('tooltip').style.top = `${e.clientY}px`;
   if (!drag) return;
-  const v = activeView(), lim = LIMITS[mode];
-  v.yaw = THREE.MathUtils.clamp(v.yaw - (e.clientX - drag[0]) * 0.008, ...lim.yaw);
-  v.pitch = THREE.MathUtils.clamp(v.pitch + (e.clientY - drag[1]) * 0.006, ...lim.pitch);
+  view.yaw = THREE.MathUtils.clamp(view.yaw - (e.clientX - drag[0]) * 0.008, ...LIMITS.yaw);
+  view.pitch = THREE.MathUtils.clamp(view.pitch + (e.clientY - drag[1]) * 0.006, ...LIMITS.pitch);
   drag = [e.clientX, e.clientY];
 });
 const endDrag = () => (drag = null);
@@ -104,56 +102,93 @@ canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('pointerleave', () => pointer.set(9, 9));
 canvas.addEventListener('wheel', (e) => {
   if (state.done) return;
-  const v = activeView();
-  v.dist = THREE.MathUtils.clamp(v.dist * (1 + Math.sign(e.deltaY) * 0.1), ...LIMITS[mode].dist);
+  view.dist = THREE.MathUtils.clamp(view.dist * (1 + Math.sign(e.deltaY) * 0.1), ...LIMITS.dist);
   e.preventDefault();
 }, { passive: false });
 // 雙擊回到預設視角
-canvas.addEventListener('dblclick', () => Object.assign(activeView(), mode === 'repair' ? ORBIT_START : VIEW_START));
+canvas.addEventListener('dblclick', () => Object.assign(view, VIEW_START));
 
 // ---------- 互動 ----------
+const inWork = () => near(robot, WORK, WORK.radius);
+
+/** 目前站的定點與按 E 會做的事。 */
+function currentAction() {
+  if (action || state.done) return null;
+  const spot = nearestSpot(robot);
+  if (!spot) return null;
+  const a = G.actionAt(state, spot.id);
+  return a && { ...a, spot };
+}
+
 function interact() {
-  if (state.done) return;
+  if (state.done || action) return;
   if (G.bridgePassable(state) && near(robot, EXIT, 1.2)) {
     G.complete(state);
     doneT = 0;
-  } else if (!state.powered && near(robot, BOX_USE, 1.3)) {
-    enterRepair();
+    return;
+  }
+  const a = currentAction();
+  if (!a?.ok) return;
+  keys.clear();
+  action = { ...a, phase: 'approach', t: 0 };
+  robot.goal = { x: a.spot.x, z: a.spot.z };
+}
+
+/** 站好之後開始動作：搬線圈的動作一開始就改狀態並播放動畫；測試和啟動在動作中途才生效。 */
+function startWork() {
+  const { kind, spot } = action;
+  const place = spot.id;
+  const pose = { x: robot.x, z: robot.z, heading: robot.heading };
+  const where = place === 'left' || place === 'right' ? 'slot' : 'cart';
+  action.phase = 'work';
+  action.t = 0;
+  if (kind === 'take') {
+    action.duration = ACTIONS.take[where];
+    const id = G.take(state, place);
+    if (id) level.animateTake(id, place, pose, action.duration * 0.7, action.duration * 0.2);
+  } else if (kind === 'put') {
+    action.duration = ACTIONS.put[where];
+    const id = G.put(state, place);
+    if (id) level.animatePut(id, place, pose, action.duration * 0.7, action.duration * 0.1);
+  } else {
+    action.duration = ACTIONS[kind].duration;
   }
 }
 
-function enterRepair() {
-  mode = 'repair';
-  keys.clear();
-  robot.goal = WORK;
-  Object.assign(orbit, ORBIT_START);
-  $('repair').hidden = false;
-  document.body.classList.add('repairing');
-  $('test').focus();
+function updateAction(dt) {
+  if (!action) return;
+  if (action.phase === 'approach') {
+    const face = Math.atan2(action.spot.faceX - robot.x, action.spot.faceZ - robot.z);
+    const arrived = !robot.goal;
+    if (arrived) robot.heading = turnToward(robot.heading, face, dt * 1.5);
+    if (arrived && Math.abs(wrapAngle(face - robot.heading)) < 0.03) {
+      robot.heading = face;
+      startWork();
+    }
+    return;
+  }
+  const before = action.t;
+  action.t = Math.min(1, action.t + dt / action.duration);
+  const spec = ACTIONS[action.kind];
+  if (spec.at !== undefined && before < spec.at && action.t >= spec.at) {
+    if (action.kind === 'test') G.test(state);
+    if (action.kind === 'activate') G.activate(state);
+  }
+  if (action.t >= 1 && !level.busy) action = null;
 }
 
-function leaveRepair() {
-  mode = 'explore';
-  robot.goal = null;
-  level.setHovered(null);
-  $('repair').hidden = true;
-  $('tooltip').hidden = true;
-  document.body.classList.remove('repairing');
+/** 動作中的夾臂伸出量與按鈕按下量（0–1）。 */
+function actionPose() {
+  if (action?.phase !== 'work') return { reach: 0, press: 0, testing: false };
+  const bump = Math.sin(Math.PI * Math.min(1, action.t));
+  const usesButton = action.kind === 'test' || action.kind === 'activate';
+  return {
+    reach: usesButton ? 0.6 * bump : bump,
+    press: usesButton ? Math.min(1, Math.sin(Math.PI * Math.min(1, action.t * 1.6)) * 1.4) : 0,
+    testing: action.kind === 'test' && action.t < 1,
+  };
 }
 
-$('close').onclick = leaveRepair;
-$('test').onclick = () => G.test(state);
-$('swap').onclick = () => {
-  const prev = { ...state.slots };
-  if (G.swap(state)) level.playSwap(prev);
-};
-$('replace').onclick = () => {
-  const r = G.replace(state);
-  if (r) level.playReplace(r);
-};
-$('activate').onclick = () => {
-  if (G.activate(state)) leaveRepair();
-};
 $('reset').onclick = $('again').onclick = reset;
 
 function reset() {
@@ -163,9 +198,9 @@ function reset() {
   level.init(state);
   world.reset();
   Object.assign(robot, { x: START.x, z: START.z, heading: Math.PI, goal: null });
+  action = null;
   introT = 0;
   doneT = -1;
-  if (mode === 'repair') leaveRepair();
   $('done').hidden = true;
   keys.clear();
 }
@@ -173,19 +208,19 @@ function reset() {
 // ---------- 每一格 ----------
 function moveRobot(dt) {
   if (robot.goal) {
-    // 自動走到維修站位
+    // 自動走到維修定點
     const dx = robot.goal.x - robot.x, dz = robot.goal.z - robot.z, d = Math.hypot(dx, dz);
-    if (d > 0.02) {
-      const step = Math.min(d, dt * 3);
+    if (d > 0.01) {
+      const step = Math.min(d, dt * 2.4);
       robot.x += (dx / d) * step;
       robot.z += (dz / d) * step;
-      robot.heading = Math.atan2(dx, dz);
+      if (d > 0.08) robot.heading = turnToward(robot.heading, Math.atan2(dx, dz), dt);
     } else {
-      robot.heading = turnToward(robot.heading, Math.atan2(BOX.x - robot.x, BOX.z - robot.z), dt);
+      robot.goal = null;
     }
     return;
   }
-  if (mode !== 'explore' || state.done) return;
+  if (action || state.done) return;
   const down = (a, b) => keys.has(a) || keys.has(b);
   const ix = Number(down('arrowright', 'd')) - Number(down('arrowleft', 'a'));
   const iz = Number(down('arrowdown', 's')) - Number(down('arrowup', 'w'));
@@ -199,13 +234,18 @@ function moveRobot(dt) {
   const dir = right.multiplyScalar(ix).add(fwd.multiplyScalar(-iz)).normalize();
   const step = dt * 3.2;
   const passable = G.bridgePassable(state);
-  if (walkable(robot.x + dir.x * step, robot.z, passable)) robot.x += dir.x * step;
-  if (walkable(robot.x, robot.z + dir.z * step, passable)) robot.z += dir.z * step;
-  robot.heading = turnToward(robot.heading, Math.atan2(dir.x, dir.z), dt * 2);
+  // 拿著線圈時，線圈也不能穿進牆和設備
+  const clear = (x, z, h) => walkable(x, z, passable) && (!state.hand || coilClear(x, z, h));
+  const heading = turnToward(robot.heading, Math.atan2(dir.x, dir.z), dt * 2);
+  if (clear(robot.x, robot.z, heading)) robot.heading = heading;
+  if (clear(robot.x + dir.x * step, robot.z, robot.heading)) robot.x += dir.x * step;
+  if (clear(robot.x, robot.z + dir.z * step, robot.heading)) robot.z += dir.z * step;
 }
 
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 function turnToward(a, b, dt) {
-  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  const diff = wrapAngle(b - a);
   return a + diff * Math.min(1, dt * 10);
 }
 
@@ -221,30 +261,30 @@ const camPos = new THREE.Vector3(2.5, 8, 11);
 const camTarget = new THREE.Vector3(0, 0, -0.4);
 const wantPos = new THREE.Vector3();
 const wantTarget = new THREE.Vector3();
+const workTarget = new THREE.Vector3();
 let viewShift = 0;
 
 function updateCamera(dt) {
-  if (mode === 'repair') {
-    wantTarget.set(BOX.x, 0.7, BOX.z);
-  } else {
-    // 斜俯視，輕微跟隨機器人；可在限制範圍內拖曳旋轉
-    wantTarget.set(robot.x * 0.3, 0, -0.4 + robot.z * 0.15);
-  }
-  const v = activeView();
-  const cp = Math.cos(v.pitch);
-  wantPos.set(
-    wantTarget.x + Math.sin(v.yaw) * cp * v.dist,
-    wantTarget.y + Math.sin(v.pitch) * v.dist,
-    wantTarget.z + Math.cos(v.yaw) * cp * v.dist,
-  );
   const k = 1 - Math.exp(-dt * 5);
+  // 斜俯視，輕微跟隨機器人；在維修區時拉近到控制箱和推車
+  workBlend += ((inWork() && !state.powered ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
+  wantTarget.set(robot.x * 0.3, 0, -0.4 + robot.z * 0.15);
+  workTarget.set((BOX.x + robot.x) / 2 - 0.3, 0.4, BOX.z + 1.1);
+  wantTarget.lerp(workTarget, workBlend);
+  const dist = view.dist * (1 - 0.45 * workBlend);
+  const cp = Math.cos(view.pitch);
+  wantPos.set(
+    wantTarget.x + Math.sin(view.yaw) * cp * dist,
+    wantTarget.y + Math.sin(view.pitch) * dist,
+    wantTarget.z + Math.cos(view.yaw) * cp * dist,
+  );
   camPos.lerp(wantPos, k);
   camTarget.lerp(wantTarget, k);
   camera.position.copy(camPos);
   camera.lookAt(camTarget);
 
-  // 寬螢幕維修時，畫面中心往左移，讓控制箱不被右側面板擋住
-  const panel = mode === 'repair' && innerWidth > 760 ? Math.min(380, innerWidth * 0.4) / 2 : 0;
+  // 寬螢幕顯示維修面板時，畫面中心往左移，讓控制箱不被右側面板擋住
+  const panel = !$('repair').hidden && innerWidth > 760 ? Math.min(380, innerWidth * 0.4) / 2 : 0;
   viewShift += (panel - viewShift) * k;
   const w = innerWidth, h = innerHeight;
   if (Math.abs(viewShift) > 0.5) camera.setViewOffset(w, h, viewShift, 0, w, h);
@@ -252,7 +292,7 @@ function updateCamera(dt) {
 }
 
 function hover() {
-  if (mode !== 'repair' || drag) {
+  if (drag || state.done) {
     level.setHovered(null);
     $('tooltip').hidden = true;
     return;
@@ -267,9 +307,7 @@ function hover() {
     return;
   }
   const id = node.userData.coilId;
-  const side = G.SIDES.find((s) => state.slots[s] === id);
-  const where = side ? `${G.SIDE_NAME[side]}插槽` : state.removed.includes(id) ? '已拆下' : '推車上的備品';
-  $('tooltip').textContent = `線圈 ${id} · ${where}`;
+  $('tooltip').textContent = `線圈 ${id} · ${G.whereIs(state, id)}`;
   $('tooltip').hidden = false;
 }
 
@@ -285,31 +323,43 @@ function placeLabel(el, x, y, z, show) {
 }
 
 function updateUI() {
-  const nearBox = !state.powered && near(robot, BOX_USE, 1.3);
+  const working = inWork() && !state.powered && !state.done;
   const nearExit = G.bridgePassable(state) && near(robot, EXIT, 1.2);
-  const o = G.objective(state, { nearBox, nearExit });
+  const o = G.objective(state, { nearBox: working, nearExit });
   setText($('objective'), o.title);
   setText($('hint'), o.hint);
   const status = state.done ? '任務完成' : state.powered ? '平台上線' : '平台離線';
   setText($('status'), status);
   $('status').classList.toggle('ok', state.powered);
 
-  const busy = level.busy;
-  $('test').disabled = busy || state.powered;
-  $('swap').disabled = busy || state.powered;
-  $('replace').disabled = busy || !G.replaceableSide(state);
-  $('activate').hidden = !state.ready || state.powered;
-  setText($('readout'), busy ? '線圈移動中…' : G.repairHint(state));
-  setText($('spares'), state.spares.length ? `${state.spares.length} 枚（推車左格）` : '已用完');
+  // 維修面板：在維修區才顯示
+  $('repair').hidden = !working;
+  document.body.classList.toggle('repairing', working);
+  setText($('readout'), G.repairHint(state));
+  setText($('hand'), state.hand ? `線圈 ${state.hand}` : '空');
   const log = $('log');
   if (log.children.length !== state.log.length) {
     log.replaceChildren(...state.log.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
     log.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }
 
-  const explore = mode === 'explore' && !state.done;
+  // 機器人頭上的動作提示
+  const a = currentAction();
+  const actEl = $('label-act');
+  let actText = '';
+  if (action?.phase === 'work') actText = { test: '送電測試中…', activate: '啟動中…' }[action.kind] ?? '';
+  else if (a) actText = a.ok ? `E　${a.label}` : a.label;
+  else if (nearExit && !state.done) actText = 'E　打開艙門';
+  setText(actEl, actText);
+  actEl.classList.toggle('muted', !!a && !a.ok && !action);
+  placeLabel(actEl, robot.x, 1.75, robot.z, !!actText);
+  // 提示會動到的線圈
+  const targetId = a?.ok && !action ? (a.kind === 'take' ? state.at[a.spot.id] : null) : null;
+  level.setTarget(targetId);
+
+  const explore = !state.done && !working;
   placeLabel($('label-box'), BOX.x, 1.75, BOX.z, explore && !state.powered);
-  placeLabel($('label-exit'), EXIT.x, 2.65, EXIT.doorZ, explore && state.powered);
+  placeLabel($('label-exit'), EXIT.x, 2.65, EXIT.doorZ, !state.done && state.powered && !nearExit);
 }
 
 function resize() {
@@ -328,6 +378,7 @@ function frame(now) {
 
   if (state.powered && state.bridge < 1) state.bridge = Math.min(1, state.bridge + dt / 1.6);
   moveRobot(dt);
+  updateAction(dt);
   level.robot.position.set(robot.x, 0, robot.z);
   level.robot.rotation.y = robot.heading;
 
@@ -343,7 +394,8 @@ function frame(now) {
     if (doneT > 5 && $('done').hidden) $('done').hidden = false;
   }
 
-  level.update(dt, state, { mode, time, introTilt: introTilt() });
+  const pose = { x: robot.x, z: robot.z, heading: robot.heading };
+  level.update(dt, state, { time, introTilt: introTilt(), pose, inWork: inWork(), ...actionPose() });
   updateCamera(dt);
   hover();
   updateUI();
@@ -355,11 +407,11 @@ function frame(now) {
 async function start() {
   resize();
   world = buildWorld(scene);
-  const names = ['control-box', 'parts-cart', 'lift-platform', 'robot-y07', 'exit-door'];
+  const names = ['control-box', 'test-console', 'parts-cart', 'lift-platform', 'robot-y07', 'exit-door'];
   const loaded = await Promise.all(names.map(loadModel));
   assets = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   if (import.meta.env.DEV) {
-    window.__orbital = { get state() { return state; }, get mode() { return mode; }, get busy() { return level.busy; }, assets, robot };
+    window.__orbital = { get state() { return state; }, get action() { return action; }, get busy() { return level.busy; }, assets, robot };
   }
   reset();
   $('loading').hidden = true;

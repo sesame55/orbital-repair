@@ -1,21 +1,31 @@
 // 關卡 1-1 雙線圈控制箱：遊戲狀態與規則。
-// 這個檔案不碰 three.js，也不碰 DOM，探索畫面和維修畫面都讀同一份狀態。
+// 這個檔案不碰 three.js，也不碰 DOM。
+//
+// 玩家操控機器人親手維修：走到定點按 E，抽出、插入、拿起、放下線圈，
+// 或在測試台送電測試、啟動平台。機器人一次只能拿一枚線圈，
+// 所以要對調左右線圈時，得先把其中一枚暫放到推車空格。
 
 export const SIDES = ['left', 'right'];
 export const SIDE_NAME = { left: '左', right: '右' };
+/** 線圈可以放的位置：控制箱左右插槽、推車左右格。 */
+export const PLACES = ['left', 'right', 'cartL', 'cartR'];
+export const PLACE_NAME = { left: '左插槽', right: '右插槽', cartL: '推車左格', cartR: '推車右格' };
+const isSlot = (place) => SIDES.includes(place);
+/** 備品線圈。找出哪一枚線圈壞了之前，不能從推車上拿它（教學重點是先診斷再換零件）。 */
+export const SPARE = 'S';
 
 export function createState() {
   return {
-    // 哪一枚線圈插在哪一側。A 正常、B 損壞，對應原型裡「右側線圈故障」。
-    slots: { left: 'A', right: 'B' },
-    coils: { A: { ok: true }, B: { ok: false } },
-    spares: ['S'],
-    removed: [],
+    // 每個位置放著哪一枚線圈（null 表示空著）。A 正常、B 損壞，備品 S 在推車左格。
+    at: { left: 'A', right: 'B', cartL: 'S', cartR: null },
+    hand: null,
+    coils: { A: { ok: true }, B: { ok: false }, S: { ok: true } },
     // 狀態燈：ok／fail／unknown。開場的失敗啟動會先點亮右側琥珀燈。
     lamps: { left: 'ok', right: 'fail' },
     tests: [],
     lastTest: null,
     lastAction: null,
+    touched: false,
     diagnosed: false,
     ready: false,
     powered: false,
@@ -25,70 +35,93 @@ export function createState() {
   };
 }
 
-function config(state) {
-  return `${state.slots.left}|${state.slots.right}`;
-}
+const slotsOf = (state) => ({ left: state.at.left, right: state.at.right });
+const config = (slots) => `${slots.left}|${slots.right}`;
+const bothFilled = (state) => SIDES.every((side) => state.at[side]);
 
-function failingSides(result) {
-  return SIDES.filter((side) => !result[side]);
-}
-
-/** 同一枚線圈在左右兩側都測到失效，代表故障跟著線圈移動。 */
-function faultFollowsCoil(tests) {
+/** 在左右兩側都測到失效的線圈，代表故障跟著線圈移動。沒有就回傳 null。 */
+export function faultyCoil(tests) {
   const failedOn = {};
   for (const t of tests) {
     for (const side of t.fail) (failedOn[t.slots[side]] ??= new Set()).add(side);
   }
-  return Object.values(failedOn).some((sides) => sides.size === 2);
+  return Object.keys(failedOn).find((id) => failedOn[id].size === 2) ?? null;
+}
+
+/**
+ * 機器人站在某個定點時，按 E 會做什麼。
+ * 回傳 { kind, label, ok }；ok 為 false 時只顯示原因、不能執行。沒有可做的事回傳 null。
+ */
+export function actionAt(state, spot) {
+  if (state.powered || state.done) return null;
+  if (spot === 'console') {
+    if (state.hand) return { kind: 'test', label: `先放下手上的線圈 ${state.hand}`, ok: false };
+    if (state.ready) return { kind: 'activate', label: '啟動磁浮平台', ok: true };
+    if (!bothFilled(state)) return { kind: 'test', label: '兩側都插上線圈才能測試', ok: false };
+    return { kind: 'test', label: '送電測試', ok: true };
+  }
+  if (!PLACES.includes(spot)) return null;
+  const here = state.at[spot];
+  const name = PLACE_NAME[spot];
+  if (!state.hand) {
+    if (!here) return { kind: 'take', label: `${name}是空的`, ok: false };
+    if (here === SPARE && !isSlot(spot) && !state.diagnosed) {
+      return { kind: 'take', label: `備品 ${SPARE}：先找出哪一枚線圈壞了才能用`, ok: false };
+    }
+    return { kind: 'take', label: `${isSlot(spot) ? '抽出' : '拿起'}線圈 ${here}（${name}）`, ok: true };
+  }
+  if (here) return { kind: 'put', label: `${name}已經有線圈 ${here}`, ok: false };
+  return { kind: 'put', label: `${isSlot(spot) ? '插入' : '放下'}線圈 ${state.hand}（${name}）`, ok: true };
+}
+
+/** 從某個位置拿起線圈。成功回傳線圈編號。 */
+export function take(state, place) {
+  const a = actionAt(state, place);
+  if (!a?.ok || a.kind !== 'take') return null;
+  const id = state.at[place];
+  state.at[place] = null;
+  state.hand = id;
+  state.touched = true;
+  if (isSlot(place)) {
+    invalidate(state);
+    state.log.push(`抽出：${PLACE_NAME[place]}的線圈 ${id}`);
+  }
+  state.lastAction = 'take';
+  return id;
+}
+
+/** 把手上的線圈放到某個位置。成功回傳線圈編號。 */
+export function put(state, place) {
+  const a = actionAt(state, place);
+  if (!a?.ok || a.kind !== 'put') return null;
+  const id = state.hand;
+  state.at[place] = id;
+  state.hand = null;
+  if (isSlot(place)) {
+    invalidate(state);
+    state.log.push(`插入：線圈 ${id} 插進${PLACE_NAME[place]}`);
+  }
+  state.lastAction = 'put';
+  return id;
 }
 
 export function test(state) {
-  if (state.powered) return false;
+  const a = actionAt(state, 'console');
+  if (!a?.ok || a.kind !== 'test') return false;
+  const slots = slotsOf(state);
   const result = {};
-  for (const side of SIDES) result[side] = state.coils[state.slots[side]].ok;
-  const fail = failingSides(result);
-  state.lastTest = { result, fail, config: config(state) };
-  state.tests.push({ slots: { ...state.slots }, fail });
+  for (const side of SIDES) result[side] = state.coils[slots[side]].ok;
+  const fail = SIDES.filter((side) => !result[side]);
+  state.lastTest = { result, fail, config: config(slots) };
+  state.tests.push({ slots, fail });
   for (const side of SIDES) state.lamps[side] = result[side] ? 'ok' : 'fail';
   state.ready = fail.length === 0;
-  if (!state.ready && faultFollowsCoil(state.tests)) state.diagnosed = true;
+  if (!state.ready && faultyCoil(state.tests)) state.diagnosed = true;
+  state.touched = true;
   state.lastAction = 'test';
-  const parts = SIDES.map(
-    (side) => `${SIDE_NAME[side]} ${result[side] ? '正常' : '失效'}（線圈 ${state.slots[side]}）`,
-  );
+  const parts = SIDES.map((side) => `${SIDE_NAME[side]} ${result[side] ? '正常' : '失效'}（線圈 ${slots[side]}）`);
   state.log.push(`送電測試：${parts.join('／')}`);
   return true;
-}
-
-export function swap(state) {
-  if (state.powered) return false;
-  state.slots = { left: state.slots.right, right: state.slots.left };
-  invalidate(state);
-  state.lastAction = 'swap';
-  state.log.push(`交換線圈：左 線圈 ${state.slots.left}／右 線圈 ${state.slots.right}`);
-  return true;
-}
-
-/** 可以換備品的那一側；不能換時回傳 null。 */
-export function replaceableSide(state) {
-  if (state.powered || !state.diagnosed || !state.lastTest || state.spares.length === 0) return null;
-  const side = state.lastTest.fail[0];
-  if (!side) return null;
-  return state.coils[state.slots[side]].ok ? null : side;
-}
-
-export function replace(state) {
-  const side = replaceableSide(state);
-  if (!side) return null;
-  const oldId = state.slots[side];
-  const newId = state.spares.shift();
-  state.coils[newId] = { ok: true };
-  state.removed.push(oldId);
-  state.slots[side] = newId;
-  invalidate(state);
-  state.lastAction = 'replace';
-  state.log.push(`更換：${SIDE_NAME[side]}側拆下線圈 ${oldId}，換上備品線圈 ${newId}`);
-  return { side, oldId, newId };
 }
 
 export function activate(state) {
@@ -116,26 +149,42 @@ function invalidate(state) {
   for (const side of SIDES) state.lamps[side] = 'unknown';
 }
 
-/** 維修面板上的說明文字。 */
+/** 線圈現在在哪裡（給滑鼠指向的提示用）。 */
+export function whereIs(state, id) {
+  if (state.hand === id) return '機器人手上';
+  const place = PLACES.find((p) => state.at[p] === id);
+  return place ? PLACE_NAME[place] : '';
+}
+
+/** 維修提示。 */
 export function repairHint(state) {
-  if (state.powered) return '平台已啟動。回到月台，穿過平台到對岸艙門。';
-  if (state.ready) return '左右兩側都正常。可以啟動磁浮平台。';
+  if (state.powered) return '平台已啟動。穿過平台到對岸艙門。';
+  if (state.ready) return '左右兩側都正常。到測試台按 E 啟動磁浮平台。';
+  const bad = state.diagnosed ? faultyCoil(state.tests) : null;
+  if (state.hand) {
+    if (state.hand === bad) return `手上是壞掉的線圈 ${bad}。先放到推車空格，再把備品插進空的插槽。`;
+    const empty = SIDES.find((side) => !state.at[side]);
+    return empty
+      ? `手上拿著線圈 ${state.hand}。可以插進${PLACE_NAME[empty]}，或先放到推車空格。`
+      : `手上拿著線圈 ${state.hand}。兩個插槽都滿了，先放到推車空格。`;
+  }
+  const empty = SIDES.find((side) => !state.at[side]);
+  if (empty) return `${PLACE_NAME[empty]}空著。插回一枚線圈，兩側都有線圈才能測試。`;
   const t = state.lastTest;
   if (!t) {
-    if (state.lastAction === 'replace') return '已換上備品。再送電測一次，確認兩側都正常。';
-    if (state.lastAction === 'swap') return '線圈已交換。再送電測一次，看故障有沒有跟著線圈移動。';
-    return '先送電測一次，看是哪一側失效。';
+    if (state.tests.length) return '線圈的位置變了。到測試台再送電測一次。';
+    return '到控制箱右邊的測試台按 E，先送電測一次，看是哪一側失效。';
   }
   const side = SIDE_NAME[t.fail[0]];
-  const coil = state.slots[t.fail[0]];
-  if (state.diagnosed) {
-    return `線圈 ${coil} 在左右兩側都失效：故障跟著線圈移動，是這枚線圈壞了。換上備品。`;
+  const coil = state.at[t.fail[0]];
+  if (bad) {
+    return `線圈 ${bad} 在左右兩側都失效：故障跟著線圈移動，是這枚線圈壞了。拆下它，換上推車上的備品。`;
   }
   const prev = state.tests.at(-2);
-  if (prev && `${prev.slots.left}|${prev.slots.right}` === t.config) {
-    return `結果和上次一樣，${side}側失效。同樣的配置再測也分不出來，交換左右線圈再測。`;
+  if (prev && config(prev.slots) === t.config) {
+    return `結果和上次一樣，${side}側失效。同樣的配置再測也分不出來，把左右線圈對調再測。`;
   }
-  return `測得${side}側失效。可能是線圈壞了，也可能是插槽壞了。交換左右線圈後再測一次。`;
+  return `測得${side}側失效（線圈 ${coil}）。可能是線圈壞了，也可能是插槽壞了。把左右線圈對調再測：一次只能拿一枚，可以先放到推車空格。`;
 }
 
 /** 畫面下方的目標與提示。 */
@@ -147,7 +196,7 @@ export function objective(state, { nearBox, nearExit }) {
       ? { title: '按 E 打開對岸艙門', hint: '' }
       : { title: '穿過磁浮平台，到達對岸艙門', hint: '平台已經到位，可以通行。' };
   }
-  if (nearBox) return { title: '按 E 檢查雙線圈控制箱', hint: '右側燈號亮琥珀色。' };
+  if (nearBox || state.touched) return { title: '修好雙線圈控制箱', hint: repairHint(state) };
   return {
     title: '前往有琥珀燈的控制箱',
     hint: '平台試著升起，卻向右偏斜後停機，維修溝過不去。',

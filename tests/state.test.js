@@ -1,9 +1,31 @@
-// 對照企劃〈關卡 01 開發與驗收〉的驗收場景。
+// 對照企劃〈關卡 01 開發與驗收〉的驗收場景，玩法改為親手搬運線圈。
 import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createState, test, swap, replace, replaceableSide, activate, complete, bridgePassable, repairHint,
+  createState, actionAt, take, put, test, activate, complete, bridgePassable, repairHint, faultyCoil,
 } from '../src/state.js';
+
+/** 把一枚線圈從 from 搬到 to。 */
+function move(s, from, to) {
+  assert.ok(take(s, from), `拿不起 ${from}`);
+  assert.ok(put(s, to), `放不進 ${to}`);
+}
+
+/** 透過推車右格對調左右線圈。 */
+function swapViaCart(s) {
+  move(s, 'left', 'cartR');
+  move(s, 'right', 'left');
+  move(s, 'cartR', 'right');
+}
+
+/** 找出壞線圈並換上備品，回到可以測試的狀態。 */
+function diagnoseAndReplace(s) {
+  test(s);
+  swapViaCart(s);
+  test(s); // 線圈 B 換到左邊後仍失效
+  move(s, 'left', 'cartR'); // 拆下 B
+  move(s, 'cartL', 'left'); // 插上備品 S
+}
 
 it('第一次啟動：右通道異常，平台離線且不能通行', () => {
   const s = createState();
@@ -13,17 +35,67 @@ it('第一次啟動：右通道異常，平台離線且不能通行', () => {
   assert.equal(activate(s), false);
 });
 
-it('送電、交換、再送電：故障跟著線圈移動，可以判斷並更換', () => {
+it('一次只能拿一枚線圈', () => {
+  const s = createState();
+  assert.equal(take(s, 'left'), 'A');
+  assert.equal(s.hand, 'A');
+  assert.equal(actionAt(s, 'right').ok, false);
+  assert.equal(take(s, 'right'), null);
+  // 也不能放進已經有線圈的位置
+  assert.equal(put(s, 'cartL'), null);
+  assert.equal(put(s, 'cartR'), 'A');
+  assert.equal(s.hand, null);
+});
+
+it('找出壞線圈之前，不能拿推車上的備品', () => {
+  const s = createState();
+  assert.equal(actionAt(s, 'cartL').ok, false);
+  assert.match(actionAt(s, 'cartL').label, /先找出哪一枚線圈壞了/);
+  assert.equal(take(s, 'cartL'), null);
+  test(s);
+  assert.equal(take(s, 'cartL'), null); // 只測一次還分不出來
+  swapViaCart(s);
+  test(s);
+  assert.equal(s.diagnosed, true);
+  assert.equal(take(s, 'cartL'), 'S');
+});
+
+it('手上拿著線圈時不能按測試台', () => {
+  const s = createState();
+  test(s);
+  swapViaCart(s);
+  test(s);
+  take(s, 'cartL'); // 兩個插槽都滿，手上再拿著備品
+  assert.equal(actionAt(s, 'console').ok, false);
+  assert.equal(test(s), false);
+  put(s, 'cartL');
+  assert.equal(test(s), true);
+});
+
+it('插槽空著不能測試；抽出或插入線圈都要重測', () => {
+  const s = createState();
+  test(s);
+  take(s, 'right');
+  assert.equal(actionAt(s, 'console').ok, false);
+  assert.equal(test(s), false);
+  assert.equal(s.lastTest, null);
+  assert.equal(s.lamps.left, 'unknown');
+  assert.match(repairHint(s), /可以插進右插槽/);
+  put(s, 'right');
+  assert.equal(test(s), true);
+});
+
+it('送電、對調、再送電：故障跟著線圈移動，可以判斷是哪枚壞了', () => {
   const s = createState();
   test(s);
   assert.deepEqual(s.lastTest.fail, ['right']);
   assert.equal(s.diagnosed, false);
-  assert.equal(replaceableSide(s), null);
-  swap(s);
+  swapViaCart(s);
+  assert.deepEqual(s.at, { left: 'B', right: 'A', cartL: 'S', cartR: null });
   test(s);
   assert.deepEqual(s.lastTest.fail, ['left']);
   assert.equal(s.diagnosed, true);
-  assert.equal(replaceableSide(s), 'left');
+  assert.equal(faultyCoil(s.tests), 'B');
   assert.match(repairHint(s), /跟著線圈移動/);
 });
 
@@ -34,42 +106,33 @@ it('反覆測同一配置，診斷不會提前完成', () => {
   test(s);
   assert.equal(s.diagnosed, false);
   assert.match(repairHint(s), /同樣的配置/);
-  // 交換兩次回到原配置也一樣
-  swap(s);
-  swap(s);
+  // 抽出再插回原位也一樣
+  move(s, 'right', 'right');
   test(s);
   assert.equal(s.diagnosed, false);
 });
 
-it('交換後還沒重測，不能更換', () => {
+it('換上備品後要重新測試，兩側通過才可啟動；之間平台保持離線', () => {
   const s = createState();
-  test(s);
-  swap(s);
-  test(s);
-  swap(s);
-  assert.equal(replaceableSide(s), null);
-  test(s);
-  assert.equal(replaceableSide(s), 'right');
-});
-
-it('更換後要重新測試，兩側通過才可啟動；之間平台保持離線', () => {
-  const s = createState();
-  test(s);
-  swap(s);
-  test(s);
-  const r = replace(s);
-  assert.deepEqual(r, { side: 'left', oldId: 'B', newId: 'S' });
+  diagnoseAndReplace(s);
+  assert.deepEqual(s.at, { left: 'S', right: 'A', cartL: null, cartR: 'B' });
   assert.equal(s.ready, false);
+  assert.equal(actionAt(s, 'console').kind, 'test');
   assert.equal(activate(s), false);
   assert.equal(s.powered, false);
   test(s);
   assert.equal(s.ready, true);
+  assert.equal(actionAt(s, 'console').kind, 'activate');
   assert.equal(activate(s), true);
+  // 啟動後不能再動線圈
+  assert.equal(actionAt(s, 'left'), null);
 });
 
 it('平台升到位前不能通行，到位後到對岸完成', () => {
   const s = createState();
-  test(s); swap(s); test(s); replace(s); test(s); activate(s);
+  diagnoseAndReplace(s);
+  test(s);
+  activate(s);
   s.bridge = 0.6;
   assert.equal(complete(s), false);
   s.bridge = 1;
@@ -77,26 +140,31 @@ it('平台升到位前不能通行，到位後到對岸完成', () => {
   assert.equal(s.done, true);
 });
 
-it('通過測試後再交換，需要重新測試才能啟動', () => {
+it('通過測試後再動線圈，需要重新測試才能啟動', () => {
   const s = createState();
-  test(s); swap(s); test(s); replace(s); test(s);
-  swap(s);
+  diagnoseAndReplace(s);
+  test(s);
+  move(s, 'right', 'right');
+  assert.equal(s.ready, false);
   assert.equal(activate(s), false);
 });
 
-it('只有一個備品', () => {
+it('只記錄插槽的抽出與插入，推車上的拿放不寫進維修紀錄', () => {
   const s = createState();
-  test(s); swap(s); test(s); replace(s);
-  assert.equal(s.spares.length, 0);
-  test(s);
-  assert.equal(replaceableSide(s), null);
+  const before = s.log.length;
+  move(s, 'left', 'cartR');
+  assert.equal(s.log.length, before + 1);
+  assert.match(s.log.at(-1), /抽出：左插槽的線圈 A/);
+  take(s, 'cartR');
+  put(s, 'cartR');
+  assert.equal(s.log.length, before + 1);
 });
 
 it('重玩回到初始故障狀態', () => {
   const s = createState();
-  test(s); swap(s); test(s); replace(s);
+  diagnoseAndReplace(s);
   const fresh = createState();
-  assert.deepEqual(fresh.slots, { left: 'A', right: 'B' });
+  assert.deepEqual(fresh.at, { left: 'A', right: 'B', cartL: 'S', cartR: null });
+  assert.equal(fresh.hand, null);
   assert.equal(fresh.coils.B.ok, false);
-  assert.equal(fresh.spares.length, 1);
 });

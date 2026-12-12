@@ -12,6 +12,7 @@ export const MODEL_NODES = {
   ],
   'parts-cart': ['slot-spare', 'slot-removed', 'tray-lamp-spare', 'tray-lamp-removed'],
   'exit-door': ['door-frame', 'door-left', 'door-right', 'door-lamp'],
+  'test-console': ['console-button', 'console-lamp'],
 };
 
 const PLACEHOLDERS = {
@@ -20,6 +21,7 @@ const PLACEHOLDERS = {
   'robot-y07': robotPlaceholder,
   'parts-cart': partsCartPlaceholder,
   'exit-door': exitDoorPlaceholder,
+  'test-console': testConsolePlaceholder,
 };
 
 const loader = new GLTFLoader();
@@ -259,5 +261,24 @@ export function exitDoorPlaceholder() {
   const lamp = named('door-lamp', box(0.7, 0.12, 0.06, mat(C.amber, { emissive: C.amber })));
   lamp.position.set(0, 2.3, 0.03);
   root.add(frame, left, right, lamp);
+  return root;
+}
+
+export function testConsolePlaceholder() {
+  // 原點在底面中心；底座 0.4 × 0.4 m，頂面約 0.9 m，正面朝 +Z。
+  const root = new THREE.Group();
+  root.name = 'test-console';
+  const w = 0.4;
+  root.add(
+    box(w, 0.12, w, mat(C.graphite), 0, 0.06, 0),
+    box(w * 0.7, 0.7, w * 0.7, mat(C.teal), 0, 0.47, 0),
+    box(w, 0.08, w, mat(C.cream), 0, 0.86, 0),
+    box(w * 0.9, 0.04, 0.04, mat(C.yellow), 0, 0.72, w * 0.36),
+  );
+  const button = named('console-button', box(0.16, 0.06, 0.16, mat('#555', { emissive: '#000' }), 0, 0.03, 0));
+  button.position.set(0, 0.9, 0.03);
+  const lamp = named('console-lamp', box(0.24, 0.05, 0.03, mat('#555', { emissive: '#000' })));
+  lamp.position.set(0, 0.62, w * 0.36);
+  root.add(button, lamp);
   return root;
 }

@@ -59,7 +59,6 @@ kbd {
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .panel-head h2 { font-size: 1.2rem; }
 .readout { color: var(--cyan); min-height: 3em; line-height: 1.5; }
-.actions { display: grid; gap: 8px; }
 .spares { color: var(--muted); font-size: 0.9rem; }
 #repair h3 { font-size: 0.9rem; color: var(--muted); letter-spacing: 0.1em; }
 #log { margin: 0; padding-left: 1.4em; font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
@@ -73,6 +72,9 @@ kbd {
   border: 1px solid currentColor;
 }
 .label.ok { color: var(--cyan); }
+/* 機器人頭上的動作提示 */
+.label.act { color: var(--cyan); background: #081820ee; }
+.label.act.muted { color: var(--muted); border-style: dashed; }
 .label[hidden] { display: none; }
 
 #tooltip {
