@@ -4,6 +4,8 @@
 import { COLS, DECKS, ROOMS, LINKS, roomById, cell, routePoints, linkInto } from './station.js';
 
 const CW = 150, CH = 92, PAD = 46, TOP = 30;
+// 左邊多留給層名（「外壁甲板」四個字），不然字頭會被切掉
+const LEFT = 40;
 const SVG = 'http://www.w3.org/2000/svg';
 const px = (p) => ({ x: PAD + p.x * CW, y: TOP + p.y * CH });
 
@@ -44,7 +46,7 @@ export function createStationMap(levels, { onPick }) {
 
   function draw({ current, next, done }) {
     const W = PAD * 2 + COLS * CW, H = TOP + DECKS.length * CH + 34;
-    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '汐環站點剖面圖' });
+    const svg = el('svg', { viewBox: `${-LEFT} 0 ${W + LEFT} ${H}`, role: 'img', 'aria-label': '汐環站點剖面圖' });
     // 站體外殼：上層和下層包在殼裡，外壁甲板在殼頂上
     const hull = DECKS.filter((d) => !d.outside);
     const y0 = TOP + Math.min(...hull.map((d) => d.row)) * CH, y1 = TOP + (Math.max(...hull.map((d) => d.row)) + 1) * CH;

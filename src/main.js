@@ -717,6 +717,11 @@ function updateUI(acts) {
       el = Object.assign(document.createElement('span'), { id: `label-${l.key}`, className: `label ${l.cls ?? ''}` });
       el.dataset.level = '1';
       el.onclick = () => el.dataset.spot && clickSpot(el.dataset.spot, el.dataset.key);
+      // 標籤上的動作都是 Q（量測、聽診、熱像），右鍵點標籤也要能用
+      el.oncontextmenu = (ev) => {
+        ev.preventDefault();
+        if (el.dataset.spot) clickSpot(el.dataset.spot, el.dataset.key);
+      };
       $('labels').append(el);
     }
     setText(el, l.text);
