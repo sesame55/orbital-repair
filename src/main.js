@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { loadModel } from './models.js';
 import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
-import { loadProgress, markDone } from './station.js';
+import { loadProgress, markDone, hatchUp } from './station.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 
@@ -523,8 +523,36 @@ function walkThrough(index, door) {
   return true;
 }
 
-async function updateTransit() {
+async function updateTransit(dt) {
   if (!transit || robot.goal || robot.path.length) return;
+  if (transit.stage === 'hatch') {
+    // 開上升降台了：轉向出口（上面那間的護欄開口在 +X），台子開始升
+    const face = Math.PI / 2;
+    robot.heading = turnToward(robot.heading, face, dt * 1.5);
+    if (Math.abs(wrapAngle(face - robot.heading)) > 0.03) return;
+    robot.heading = face;
+    transit.stage = 'rise';
+    station.showAbove(transit.to);
+    return;
+  }
+  if (transit.stage === 'rise') {
+    transit.t = Math.min(1, transit.t + dt / HATCH_LIFT_TIME);
+    transit.y = transit.rise * THREE.MathUtils.smootherstep(transit.t, 0, 1);
+    station.setHatchLift(transit.y, transit.rise);
+    station.fadeAbove(THREE.MathUtils.smoothstep(transit.y / transit.rise, 0.15, 0.75));
+    if (transit.t < 1) return;
+    // 升到頂：換成上面那一關當原點，機器人站在艙口同一個位置，鏡頭往下平移一層
+    transit.stage = 'swap';
+    const { index, rise } = transit;
+    await loadLevel(index, { arrive: { lift: { x: robot.x, z: robot.z, heading: robot.heading, rise } } });
+    station.openHatch();
+    // 從護欄的開口（+X）開下台子，再走到起點；走開後台子降回井裡、艙口蓋關上
+    const out = { x: robot.x + 1.3, z: robot.z };
+    robot.goal = out;
+    robot.path = findPath(out, ctl.start, ctl.walkable, () => true) ?? [];
+    transit = { stage: 'in', hatch: true };
+    return;
+  }
   if (transit.stage === 'out') {
     transit.stage = 'swap';
     const { side, z, index } = transit;
@@ -557,12 +585,34 @@ async function liftThrough(index, rise) {
   transit = { stage: 'in' };
 }
 
+/**
+ * 換層：開上艙口升降台（艙口正下方），台子把機器人送上去，上面那間跟著淡入；到頂換成上面那一關（同 liftThrough）。
+ */
+const HATCH_LIFT_TIME = 4.5; // 秒
+function hatchLiftThrough(index, up) {
+  const path = findPath(robot, up.at, ctl.walkable, () => true);
+  if (!path) return false;
+  $('done').hidden = true;
+  keys.clear();
+  action = null;
+  transit = { stage: 'hatch', index, to: LEVELS[index].id, rise: up.rise, t: 0, y: 0 };
+  robot.goal = path.shift() ?? null;
+  robot.path = path;
+  loadModels(LEVELS[index]);
+  return true;
+}
+/** 搭艙口升降台時機器人離地板多高。 */
+const climbY = () => transit?.y ?? 0;
+
 /** 過關後按「下一關」：站點圖上沿路線走到下一間，再載入。 */
 async function travelTo(index) {
   if (loading || transit || !LEVELS[index]) return;
   // 同一層隔壁、有側門：直接走過去
   const door = station.doorTo(LEVELS[levelIndex].id, LEVELS[index].id);
   if (door && walkThrough(index, door)) return;
+  // 搭艙口升降台上到上一層
+  const up = hatchUp(LEVELS[levelIndex].id, LEVELS[index].id);
+  if (up && hatchLiftThrough(index, up)) return;
   // 搭升降平台上到上一層：平台已經升到頂就直接換層
   const rise = liftRise(LEVELS[levelIndex].id, LEVELS[index].id);
   if (rise && ctl.rising >= 1) {
@@ -722,7 +772,7 @@ function updateCamera(dt) {
   const focus = ctl.focus(dest);
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
   // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著整層往上（換層後往下平移同樣的高度，畫面不跳）
-  wantTarget.set(robot.x * 0.3, ctl.robotY?.(robot) ?? 0, -0.4 + robot.z * 0.15);
+  wantTarget.set(robot.x * 0.3, (ctl.robotY?.(robot) ?? 0) + climbY(), -0.4 + robot.z * 0.15);
   if (focus) workTarget.set(focus.x, focus.y ?? 0.4, focus.z);
   workZoom += ((focus?.zoom ?? 0.45) - workZoom) * (1 - Math.exp(-dt * 2.5));
   wantTarget.lerp(workTarget, workBlend);
@@ -874,7 +924,7 @@ function updateUI(acts) {
   if (station.overview.isOpen) station.overview.place(placeLabel);
   fadeUnderTooltip();
 
-  if (ctl.finished && $('done').hidden && !stationMap.isOpen) {
+  if (ctl.finished && $('done').hidden && !stationMap.isOpen && !transit) {
     $('done').hidden = false;
     const id = LEVELS[levelIndex].id;
     if (!progress.includes(id)) {
@@ -899,8 +949,8 @@ function frame(now) {
   if (ctl && !loading) {
     moveRobot(dt);
     updateAction(dt);
-    updateTransit();
-    station.update(dt, now / 1000, robot, !!transit, ctl);
+    updateTransit(dt);
+    station.update(dt, now / 1000, robot, transit, ctl);
     // 換層：平台載著機器人上升時，上一層那一關跟著淡入
     if (ctl.rising != null && LEVELS[levelIndex + 1]) {
       const next = LEVELS[levelIndex + 1].id;
@@ -909,7 +959,7 @@ function frame(now) {
         station.fadeAbove(THREE.MathUtils.smoothstep(ctl.rising, 0.15, 0.75));
       }
     }
-    ctl.robot.position.set(robot.x, ctl.robotY?.(robot) ?? 0, robot.z);
+    ctl.robot.position.set(robot.x, (ctl.robotY?.(robot) ?? 0) + climbY(), robot.z);
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();
     const pose = { x: robot.x, z: robot.z, heading: robot.heading };

@@ -13,6 +13,9 @@ export const ringPoint = (k, r) => ({ x: ANT.x + r * dirVec(k).x, z: ANT.z + r *
 // 天線控制台（規格 021）：三個位置由左到右是方位、仰角、鎖定
 export const CONSOLE = { x: -3.7, z: 1.4, halfX: 1.0, halfZ: 0.3, partX: { az: -0.7, el: 0, lock: 0.7 } };
 export const START = { x: 3.6, z: 1.6 };
+// 左後方的艙口（從 2-4 爬梯上來，位置同 station.js 的 LINKS）：三邊護欄，出口朝 +X
+export const HATCH = { x: -5.1, z: -1.6, halfX: 0.75, halfZ: 0.75 };
+export const HATCH_EXIT = { x: HATCH.x + 1.3, z: HATCH.z };
 
 export const WINDOW = [-1.6, 1.6];
 export const GUIDE_CONSOLE = [[START.x - 0.6, START.z + 0.2], [0, 2.3], [CONSOLE.x, CONSOLE.z + 0.75]];
@@ -49,7 +52,7 @@ export const ZONES = [
 export const zoneAt = (pos) => ZONES.find((zn) => Math.hypot(pos.x - zn.x, pos.z - zn.z) < zn.radius) ?? null;
 
 const ROBOT_R = 0.38;
-const BOXES = [CONSOLE, ...PROPS];
+const BOXES = [CONSOLE, HATCH, ...PROPS];
 
 export function walkable(x, z) {
   if (x < ROOM.minX || x > ROOM.maxX || z < ROOM.minZ || z > ROOM.maxZ) return false;

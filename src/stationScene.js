@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { setRoomContext, buildRoom } from './room.js';
 import { box, mat, setLight } from './models.js';
 import {
-  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, roomById, moduleOf, worldOffset, sideRooms, doorBetween, pickDoorZ,
+  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, HATCH_RADIUS, roomById, moduleOf, worldOffset, sideRooms, doorBetween, pickDoorZ,
 } from './station.js';
 
 // 各關的配置（只用 walkable 決定側門開在哪）
@@ -54,6 +54,167 @@ export function liftRise(a, b) {
   if (!LINKS.some((l) => l.kind === 'lift' && l.from === a && l.to === b)) return 0;
   const ya = worldOffset(a)?.y ?? 0, yb = worldOffset(b)?.y ?? 0;
   return yb - ya;
+}
+
+// ---------- 艙口、升降台和爬梯（023 deck-slab-hatch） ----------
+// 樓板根節點在下面那間的 y 2.88；下面那間放爬梯（給人用）和艙口升降台（天花不畫，免得擋住鏡頭），
+// 上面那間（外壁甲板）地板挖圓形艙口：艙口蓋、三邊護欄，加一圈程式畫的蓋板和井壁。
+// 履帶機器人不爬梯：開上升降台，台子把它從艙口送上去，到頂時台面和上面那間的地板齊平。
+const SLAB_Y = 2.88;
+const HATCH_OPEN = THREE.MathUtils.degToRad(110); // 艙口蓋繞 Z 往左掀開
+const ladderLinks = (id, end) => LINKS.filter((l) => l.kind === 'ladder' && l.at && l[end] === id);
+const shellRoot = (assets) => (assets[SHELL]?.source === 'glb' ? assets[SHELL].root : null);
+
+/** 從模型的 deck-slab-hatch 複製幾個子節點，放在樓板的高度（y0：樓板根節點在這間的高度）。 */
+function slabParts(root, names, y0) {
+  const slab = root?.getObjectByName('deck-slab-hatch');
+  if (!slab) return null;
+  const g = new THREE.Group();
+  g.position.y = y0;
+  const out = {};
+  for (const name of names) {
+    const n = slab.getObjectByName(name);
+    if (!n) return null;
+    g.add((out[name] = n.clone(true)));
+  }
+  return { group: g, ...out };
+}
+
+/** 爬梯：貼著左端內側（x −5.9 到 −5.6），從地板到樓板。 */
+function buildLadder(root, at) {
+  const parts = slabParts(root, ['ladder'], SLAB_Y);
+  if (parts) return parts.group;
+  const g = new THREE.Group(); // 外殼還沒載好：程式畫的梯子
+  const steel = mat('#a2acb7', { roughness: 0.45, metalness: 0.7 });
+  const x = -ROOM.halfWidth + 0.15;
+  for (const s of [-1, 1]) g.add(box(0.05, 3.95, 0.05, steel, x, 3.95 / 2, at.z + s * 0.27));
+  for (let y = 0.3; y < 3.9; y += 0.3) g.add(box(0.04, 0.04, 0.54, steel, x, y, at.z));
+  return g;
+}
+
+const PAD_REST = 0.025; // 升降台收著時台面在地板上方多高
+const LIFT_MAST = 3; // 伸縮柱節數
+
+/**
+ * 艙口升降台（023 hatch-lift）：圓台和三節伸縮柱，收著時柱子藏在地板裡。
+ * 回傳 { group, pad, y0, mast: [{ node, y0 }] }；台子升高多少用 setLift。
+ */
+function buildHatchLift(root, at) {
+  const parts = slabParts(root, ['hatch-lift'], SLAB_Y);
+  const node = parts?.['hatch-lift'];
+  const pad = node?.getObjectByName('hatch-lift-pad');
+  if (pad) {
+    const mast = [];
+    for (let i = 1; i <= LIFT_MAST; i++) {
+      const m = node.getObjectByName(`hatch-lift-mast-${i}`);
+      if (m) mast.push({ node: m, y0: m.position.y });
+    }
+    return { group: parts.group, pad, y0: pad.position.y, mast };
+  }
+  // 模型還沒交付：程式畫的圓台（石墨台面、黃色警示圈）和伸縮柱
+  const g = new THREE.Group();
+  const graphite = mat('#232b35', { roughness: 0.55, metalness: 0.55 });
+  const yellow = mat('#f59a17', { roughness: 0.5, metalness: 0.2 });
+  const steel = mat('#a2acb7', { roughness: 0.35, metalness: 0.8 });
+  const r = HATCH_RADIUS - 0.05;
+  const flat = (geo, m, y) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = y;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  // 地上的警示圈（台子收著時圍著它）
+  const ring = flat(new THREE.RingGeometry(r + 0.02, r + 0.1, 40), yellow, 0.004);
+  ring.position.x = at.x;
+  ring.position.z = at.z;
+  g.add(ring);
+  const padG = new THREE.Group();
+  padG.position.set(at.x, 0, at.z);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.08, 40), graphite);
+  disc.position.y = PAD_REST - 0.04;
+  disc.castShadow = disc.receiveShadow = true;
+  padG.add(disc, flat(new THREE.RingGeometry(r - 0.08, r - 0.02, 40), yellow, PAD_REST + 0.002));
+  g.add(padG);
+  const mast = [];
+  const segLen = (DECK_HEIGHT + 0.4) / LIFT_MAST;
+  for (let i = 1; i <= LIFT_MAST; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - i * 0.035, 0.2 - i * 0.035, segLen, 20), steel);
+    seg.position.set(at.x, PAD_REST - 0.08 - segLen / 2, at.z); // 收著時頂端在台子底下、整節藏在地板裡
+    seg.castShadow = true;
+    g.add(seg);
+    mast.push({ node: seg, y0: seg.position.y });
+  }
+  return { group: g, pad: padG, y0: padG.position.y, mast };
+}
+
+/** 升降台升高 h 公尺（伸縮柱第 i 節升 h × i / 節數）。 */
+function setLift(l, h) {
+  l.pad.position.y = l.y0 + h;
+  l.mast.forEach((m, i) => (m.node.position.y = m.y0 + (h * (i + 1)) / l.mast.length));
+}
+/** 機器人站在台上、離地 y 時，台子升多高（到頂 y = rise 時台面和上面那間地板齊平）。 */
+const liftFor = (y, rise) => (y * (rise - PAD_REST)) / rise;
+
+/**
+ * 艙口（房間座標，地板頂 y 0）：蓋板圈、井壁、井底、艙口蓋和護欄。回傳 { group, lid, z0, shaftFloor, open }。
+ */
+function buildHatch(root, at) {
+  const g = new THREE.Group();
+  const r = HATCH_RADIUS;
+  const graphite = mat('#232b35', { roughness: 0.6, metalness: 0.5 });
+  const dark = mat('#11161b', { roughness: 0.9, metalness: 0.1, side: THREE.BackSide });
+  // 地板挖的是方洞：一片方形蓋板（中間圓孔）把四角補起來
+  const plate = new THREE.Shape();
+  const h = r + 0.12;
+  plate.moveTo(-h, -h).lineTo(h, -h).lineTo(h, h).lineTo(-h, h).lineTo(-h, -h);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, r, 0, Math.PI * 2, true);
+  plate.holes.push(hole);
+  const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(plate, { depth: 0.03, bevelEnabled: false, curveSegments: 24 }), graphite);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(at.x, 0.002, at.z);
+  ring.receiveShadow = true;
+  g.add(ring);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.75, 32, 1, true), dark);
+  shaft.position.set(at.x, -0.375, at.z);
+  g.add(shaft);
+  // 井底：艙口打開、有人在爬時藏起來（看得到下面那間）
+  const shaftFloor = new THREE.Mesh(new THREE.CircleGeometry(r, 32), mat('#0b0f13', { roughness: 1 }));
+  shaftFloor.rotation.x = -Math.PI / 2;
+  shaftFloor.position.set(at.x, -0.74, at.z);
+  g.add(shaftFloor);
+  const parts = slabParts(root, ['hatch-lid', 'hatch-rail'], SLAB_Y - DECK_HEIGHT);
+  let lid;
+  if (parts) {
+    g.add(parts.group);
+    lid = parts['hatch-lid'];
+  } else {
+    // 外殼還沒載好：程式畫的蓋子，鉸鏈在 −X 那一側
+    lid = new THREE.Group();
+    lid.position.set(at.x - r - 0.05, 0.03, at.z);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.04, r + 0.04, 0.05, 32), mat('#d6dbd7', { roughness: 0.5, metalness: 0.3 }));
+    disc.position.x = r + 0.05;
+    disc.castShadow = true;
+    lid.add(disc);
+    g.add(lid);
+  }
+  // 升降台升到頂的樣子（從下面那間伸上來；艙口關上時跟著降回井裡）
+  const lift = buildHatchLift(root, at);
+  lift.group.position.y = -DECK_HEIGHT;
+  g.add(lift.group);
+  const rec = { group: g, lid, z0: lid.rotation.z, shaftFloor, lift, open: 0, at };
+  setHatch(rec, 0);
+  return rec;
+}
+
+function setHatch(h, t) {
+  h.open = t;
+  const e = t * t * (3 - 2 * t);
+  h.lid.rotation.z = h.z0 + HATCH_OPEN * e;
+  // 台子在艙口打開時在頂、關上時降 1 m 回井裡（藏起來）
+  setLift(h.lift, DECK_HEIGHT - PAD_REST - (1 - e));
+  h.lift.group.visible = t > 0.02;
 }
 
 /**
@@ -124,7 +285,11 @@ function contextFor(id, { backdrop = false, sharedSide = null } = {}) {
     if (n && doorBetween(id, n)) doors[s] = s < 0 ? doorZ(n, id) : doorZ(id, n);
     if (s === sharedSide) skip[s] = true;
   }
-  return { backdrop, doors, skip };
+  // 上面那間（外壁甲板）的艙口：地板挖方洞，圓形的部分由 buildHatch 補
+  const up = ladderLinks(id, 'to')[0];
+  const r = HATCH_RADIUS;
+  const floorHole = up ? { x0: up.at.x - r, x1: up.at.x + r, z0: up.at.z - r, z1: up.at.z + r } : null;
+  return { backdrop, doors, skip, floorHole };
 }
 
 export function createStationScene(scene, { levels, assets, loadModels, progress }) {
@@ -137,6 +302,23 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
   let activeCtx = null;
   let activeShell = null; // 目前這間的外殼（加在場景根上，換關時拆）
   let doors = []; // { a, b, lamp, open, x, z, ids, near }
+  let hatch = null; // 目前這間的艙口（3-1）
+  let hatchLift = null; // 目前這間的艙口升降台（2-4）
+
+  /** 爬梯和升降台（下面那間）、艙口（上面那間）。回傳 { hatch, lift }。 */
+  function dressLadder(id, parent) {
+    const root = shellRoot(assets);
+    let lift = null;
+    for (const l of ladderLinks(id, 'from')) {
+      parent.add(buildLadder(root, l.at));
+      lift = buildHatchLift(root, l.at);
+      parent.add(lift.group);
+    }
+    const up = ladderLinks(id, 'to')[0];
+    const h = up ? buildHatch(root, up.at) : null;
+    if (h) parent.add(h.group);
+    return { hatch: h, lift };
+  }
 
   /**
    * 把一間房的低側牆換成外殼模型：兩側側牆（有門的照 doorZ 開門洞）、站體端點的圓角外殼、正面殼邊。
@@ -184,6 +366,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     activeShell = new THREE.Group();
     scene.add(activeShell);
     dress(activeId, activeCtx, activeShell, true);
+    ({ hatch, lift: hatchLift } = dressLadder(activeId, activeShell));
   }
 
   function disposeRoom(r) {
@@ -239,6 +422,8 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       activeShell = null;
       activeCtx = null;
       doors = [];
+      hatch = null;
+      hatchLift = null;
       if (above) disposeRoom(above);
       above = null;
     },
@@ -272,6 +457,13 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       setRoomContext(null);
       const dy = worldOffset(id).y - worldOffset(activeId).y;
       dress(id, ctx, holder, false, dy, true);
+      const h = dressLadder(id, holder).hatch;
+      if (h) {
+        // 從下面上來：艙口開著、井底藏起來；自己的升降台藏起來（樓下的台子正載著機器人上來）
+        setHatch(h, 1);
+        h.shaftFloor.visible = false;
+        h.lift.group.visible = false;
+      }
       placeAt(holder, id);
       // 淡入：材質各複製一份（模型的材質和目前這間共用），記下原本的透明度
       const mats = [];
@@ -344,6 +536,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
         }
         setRoomContext(null);
         dress(n, ctx, holder, false);
+        dressLadder(n, holder);
         placeAt(holder, n);
         live.push(r);
       }
@@ -357,12 +550,30 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       return { side, z: side > 0 ? doorZ(fromId, toId) : doorZ(toId, fromId) };
     },
 
+    /** 換層到上面那間時艙口一開始是開著的、升降台在頂（從艙口上來）。 */
+    openHatch() {
+      if (hatch) setHatch(hatch, 1);
+    },
+
+    /** 目前這間的艙口升降台：機器人離地 y（到頂是 rise）。 */
+    setHatchLift(y, rise) {
+      if (hatchLift) setLift(hatchLift, liftFor(y, rise));
+    },
+
     /**
-     * 每一格：背景房間的小動畫（發電機轉子、燈）、側門。
+     * 每一格：背景房間的小動畫（發電機轉子、燈）、側門、艙口蓋。
      * 側門兩邊有一間修好就解鎖（燈青色），機器人走近時打開；鎖著是琥珀色、關著。
      */
-    update(dt, time, robot, passing = false, ctl = null) {
+    update(dt, time, robot, transit = null, ctl = null) {
       const done = progress();
+      const passing = transit?.side != null; // 正在穿側門
+      if (hatch) {
+        // 從艙口上來時打開，走開後台子降回井裡、蓋子關上；機器人在艙口上方時井底藏起來
+        const want = transit?.hatch ? 1 : 0;
+        const t = want > hatch.open ? Math.min(1, hatch.open + dt * 1.2) : Math.max(0, hatch.open - dt * 1.2);
+        if (t !== hatch.open) setHatch(hatch, t);
+        hatch.shaftFloor.visible = !robot || Math.hypot(robot.x - hatch.at.x, robot.z - hatch.at.z) > HATCH_RADIUS + 0.4;
+      }
       for (const d of doors) {
         // 關卡自己管的門（1-4 的左側門就是那一關的閘門）
         const own = d.near ? ctl?.doorState?.(d.side) : null;

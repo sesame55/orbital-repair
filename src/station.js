@@ -65,7 +65,7 @@ export const ROOMS = [
  * 路線：依遊玩順序，每一段是相鄰的兩間（同一層左右相鄰，或同一欄上下相鄰）。
  * 照概念圖 docs/handoff/reference/scene-previews/01-station-overview.png：同一層的房間靠前方走道旁
  * 的側門相連（下層、外壁往右走，上層往左走）；1-3 的升降平台上到上層，2-4 左端的爬梯爬上艙頂。
- * kind：door 側門、lift 升降平台、ladder 爬梯與艙口、walk 外壁甲板步道（沒有門）。
+ * kind：door 側門、lift 升降平台、ladder 艙口（爬梯，有 at 的另有艙口升降台）、walk 外壁甲板步道（沒有門）。
  * via 是通往下一間的東西；側門在上一間修好後才打開。
  */
 export const LINKS = [
@@ -77,7 +77,8 @@ export const LINKS = [
   { from: '2-1', to: '2-2', kind: 'door', via: '側門（貨運升降機恢復後打開）' },
   { from: '2-2', to: '2-3', kind: 'door', via: '側門（輸送帶恢復後打開）' },
   { from: '2-3', to: '2-4', kind: 'door', via: '側門（分揀機械臂恢復後打開）' },
-  { from: '2-4', to: '3-1', kind: 'ladder', via: '左端的爬梯和艙頂艙口，爬上外壁' },
+  // at：艙口中心（房間座標，上下兩間同一個 x、z；023 deck-slab-hatch）。機器人搭艙口升降台（hatch-lift）上去，爬梯給人用
+  { from: '2-4', to: '3-1', kind: 'ladder', via: '左端的艙口升降台，上到外壁', at: { x: -5.1, z: -1.6 } },
   { from: '3-1', to: '3-2', kind: 'walk', via: '外壁甲板步道' },
   { from: '3-2', to: '3-3', kind: 'walk', via: '外壁甲板步道' },
   { from: '3-3', to: '3-4', kind: 'walk', via: '外壁甲板步道' },
@@ -167,6 +168,15 @@ export function doorBetween(a, b) {
 }
 
 export const DOOR = { width: 1.3, x: 6.0, inside: 5.1 }; // 側門寬、側牆中心 x、門內側站的位置 |x|
+export const HATCH_RADIUS = 0.65; // 爬梯艙口半徑（023：直徑 1.3）
+
+/** 從 a 搭艙口升降台上到 b：{ at: 艙口中心, rise: b 高幾公尺 }；不是往上的艙口回傳 null。 */
+export function hatchUp(a, b) {
+  const l = LINKS.find((k) => k.kind === 'ladder' && k.from === a && k.to === b && k.at);
+  if (!l) return null;
+  const rise = worldOffset(b).y - worldOffset(a).y;
+  return rise > 0 ? { at: l.at, rise } : null;
+}
 
 /**
  * 側門開在側牆的哪個 z：左房間在 x +inside、右房間在 x −inside 都要站得下，門口前後各留 margin。

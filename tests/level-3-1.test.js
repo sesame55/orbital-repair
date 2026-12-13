@@ -87,3 +87,22 @@ it('照提示操作，各種題目都能鎖定', () => {
     }
   }
 });
+
+it('從 2-4 搭艙口升降台上來：艙口和 2-4 的升降台對齊，2-4 走得到台子上，出了護欄走得到起點', async () => {
+  const { hatchUp, HATCH_RADIUS } = await import('../src/station.js');
+  const L31 = await import('../src/levels/3-1/layout.js');
+  const L24 = await import('../src/levels/2-4/layout.js');
+  const { findPath } = await import('../src/pathfind.js');
+  const up = hatchUp('2-4', '3-1');
+  assert.deepEqual(up, { at: { x: L31.HATCH.x, z: L31.HATCH.z }, rise: 4 });
+  assert.equal(hatchUp('3-1', '2-4'), null);
+  // 2-4：從起點走得到艙口正下方（升降台上）
+  assert.ok(L24.walkable(up.at.x, up.at.z));
+  assert.ok(findPath(L24.START, up.at, L24.walkable));
+  // 3-1：艙口和護欄擋路，出口在護欄外，從那裡走得到起點；艙口不壓到控制台和天線圍欄
+  assert.ok(!L31.walkable(L31.HATCH.x, L31.HATCH.z));
+  assert.ok(L31.walkable(L31.HATCH_EXIT.x, L31.HATCH_EXIT.z));
+  assert.ok(findPath(L31.HATCH_EXIT, L31.START, L31.walkable));
+  assert.ok(L31.HATCH.halfX >= HATCH_RADIUS);
+  for (const s of L31.SPOTS) assert.ok(L31.walkable(s.x, s.z), `定點 ${s.id} 被艙口擋住`);
+});

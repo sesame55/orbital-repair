@@ -301,9 +301,10 @@ export function setRoomContext(ctx) {
 }
 
 export function buildRoom(scene, opts) {
-  const { room, trench, hole, floorHole, rails = [], props = [] } = opts;
+  const { room, trench, hole, rails = [], props = [] } = opts;
   const [winL, winR] = opts.window;
   const ctx = context ?? {};
+  const floorHole = opts.floorHole ?? ctx.floorHole ?? null;
   context = null;
   const world = new THREE.Group();
   scene.add(world);
@@ -333,7 +334,7 @@ export function buildRoom(scene, opts) {
   const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.1 * k });
 
   // 地板；有維修溝時分成左右兩塊，中間是溝（溝中心 trench.x，預設 0）。
-  // floorHole：{ x0, x1, z0, z1 } 地板挖空的地方（1-4 讓 1-3 的升降平台穿上來）
+  // floorHole：{ x0, x1, z0, z1 } 地板挖空的地方（1-4 讓 1-3 的升降平台穿上來；3-1 的艙口由站體 ctx 給）
   const depth = 6.2;
   const tx = trench?.x ?? 0;
   const strips = trench
