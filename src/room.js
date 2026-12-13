@@ -293,6 +293,8 @@ const cached = (key, make) => (texCache[key] ??= make());
  * - backdrop：鄰房佈景。不蓋窗外的星空、行星、軌道（目前房間已經有了），不打點光，不畫導引線。
  * - doors：{ '-1': z, '1': z } 那一側側牆在 z 開一扇側門（null 或沒給就是整面牆）。
  * - skip：{ '-1': true } 那一側的側牆由隔壁那間蓋（相鄰兩間共用一面牆）。
+ * buildRoom 蓋完會在 ctx.sideWalls 放兩側側牆的群組（{ '-1': Group, '1': Group }），
+ * 站體外殼（023）載好後由 stationScene 藏起來、換成模型。
  */
 export function setRoomContext(ctx) {
   context = ctx;
@@ -413,17 +415,20 @@ export function buildRoom(scene, opts) {
   }
 
   // 側牆（低矮，讓鏡頭看得進來），上緣金黃扶手；連續場景時有側門的那一側留門口、加門框
+  ctx.sideWalls = {};
   for (const s of [-1, 1]) {
     if (ctx.skip?.[s]) continue;
+    const side = (ctx.sideWalls[s] = new THREE.Group());
+    world.add(side);
     const x = s * (room.halfWidth + 0.1);
     const dz = ctx.doors?.[s] ?? null;
     const segs = dz == null ? [[-depth / 2, depth / 2]] : [[-depth / 2, dz - SIDE_DOOR / 2], [dz + SIDE_DOOR / 2, depth / 2]];
     for (const [z0, z1] of segs) {
       if (z1 - z0 < 0.01) continue;
-      world.add(box(0.2, 1.0, z1 - z0, wallMat(z1 - z0, 1.0), x, 0.5, (z0 + z1) / 2));
-      world.add(cylinderAlongZ(0.045, z1 - z0, gold, x, 1.05, (z0 + z1) / 2));
+      side.add(box(0.2, 1.0, z1 - z0, wallMat(z1 - z0, 1.0), x, 0.5, (z0 + z1) / 2));
+      side.add(cylinderAlongZ(0.045, z1 - z0, gold, x, 1.05, (z0 + z1) / 2));
     }
-    if (dz != null) world.add(sideDoor(x, dz, darkSteel, steel, hazard));
+    if (dz != null) side.add(sideDoor(x, dz, darkSteel, steel, hazard));
   }
 
   // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地

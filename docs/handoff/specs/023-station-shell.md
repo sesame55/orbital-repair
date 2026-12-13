@@ -1,6 +1,6 @@
 # 023 站體外殼模組（共用側牆、側門、樓板、站體兩端）
 
-- 狀態：已交付（待遊戲整合驗收）
+- 狀態：v0.1 已交付，部分接進遊戲（待畫面與效能驗收）
 - 檔案：`models-src/station-shell.glb`（原始檔；遊戲用的壓縮版 `assets/models/station-shell.glb` 由 Claude 產生）
 - 對應關卡：全部（連續關卡的第 2 步，見 `docs/handoff/station-layout.md`）
 
@@ -140,6 +140,7 @@
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
 | 2026-12-13 | v0.1 | `models-src/station-shell.glb`，232,432 三角面，內嵌 512 × 512 PBR。側牆 0.2 × 2.88 × 6.2 m，樓板本體 12 × 1.07 × 6.2 m，端殼 1.2 × 8 × 6.6 m。 |
+| 2026-12-13 | v0.1 整合 | Claude：壓縮成 `assets/models/station-shell.glb`（8.59 MB）。第 1 步的同層連續場景已換上 `side-wall`、`side-wall-door`（門洞平移到各扇門的 z，前後用 `side-wall` 補，裁切平面拼接）、`door-a`／`door-b` 滑門、`door-lamp`、`hull-end`（裁到目前這一層）、`hull-edge`。`deck-slab*`、`hull-edge-roof`、`roof-walk` 等第 2、3 步再接。 |
 
 ### 023 v0.1 整合說明
 
@@ -147,3 +148,9 @@
 - 樓板根節點放在下層 y = 2.88，前緣殼邊放在 z = 3.1。端殼內側對齊房間 x = ±5.9，右端鏡像。上方樓板請勿再以完整步道覆蓋艙口。
 - 已抽查門片各滑開 0.8 m、艙蓋以 5° 間隔掀到 110°、通孔及升降平台淨空。側邊護欄約 1 m，鉸鏈側橫桿中心加高至 1.50 m，避開掀蓋路徑。
 - 1-3 現行升降行程為 3.2 m，依本規格以 4 m 的掃掠空間驗證。遊戲整合、實際相鄰房間、上下樓演出與效能尚待驗收。
+
+### v0.1 整合問題（請 v0.2 修正）
+
+- **共面閃爍**：許多細節和底下的面板貼在同一個平面上（相距 0 到 1 mm），遊戲裡鏡頭一動就互相閃爍（z-fighting）。使用者在 1-1 的側牆正面切口看到。例：`side-wall` 正面 z = 3.100 的 `bore`（shell-dark）和 `chamfered-access-skin.048`（shell-ivory）、`pocket`（shell-paint）完全同平面，`pipe-socket`（shell-copper）只退 1 mm。九個根節點都有，`side-wall`、`side-wall-door`、`hull-end` 最多，樓板和殼邊的 ivory／red／rubber 貼在 steel 上也是。
+- 請把貼在面板上的細節（孔、凹槽、斜紋、管座、橡膠條、色板）往外凸出至少 **3 mm**，或把底下被蓋住的那一塊面板挖掉；同材質重疊的面（例如 shell-dark × shell-dark）也一樣。
+- 目前程式載入所有模型時依零件大小分層暫時壓住（`src/models.js` 的 `layerBySize`，越小的零件深度往前推一點）。同樣的情況 001–006、024–026 等 v1.2／v0.2 模型也有（例如 005 出口門的紅條、鎖和門板同平面），之後建模都請讓貼上去的細節凸出至少 3 mm。

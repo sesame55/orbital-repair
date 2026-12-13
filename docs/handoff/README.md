@@ -58,6 +58,7 @@ Claude 負責網頁遊戲程式，Codex 負責 Blender 模型與 `.glb`。這個
 - **動畫**：以 Action 匯出，名稱寫在規格裡。
 - **效能**：**不限三角面數**，照近看特寫的精細度做；交付紀錄寫實際三角面數。貼圖最大 2048px。
 - **貼圖**：每個主要材質都要有 baseColor、normal、ORM（R＝AO、G＝roughness、B＝metallic）貼圖，內嵌在 `.glb`。不要只用單一顏色加單一粗糙度的材質；同一個材質上要看得出掉漆、刮痕、髒污的粗糙度變化。
+- **不要共面**：貼在面板上的細節（孔、色條、鎖、斜紋、管座、橡膠條、標牌）要**往外凸出至少 3 mm**，或把底下被蓋住的面板挖掉；不要讓兩個面貼在同一個平面上（包括同材質的兩塊）。共面在遊戲裡鏡頭一動就會閃爍（z-fighting）。交付前可以用 Blender 的 Select Similar → Coplanar 檢查。
 - **燈的材質**：規格指定的燈（`lamp-*`、`edge-light-*`、`coil-pad-*`、`tray-lamp-*`、`door-lamp`、`console-*`、`eye-*`、`antenna-lamp`）各用獨立材質，**不加貼圖**。程式會把它們的底色壓暗、改發光色。
 - **會被程式換色的材質**（`shell-mat`、`door-panel-mat`）：程式改的材質顏色會乘上 baseColor 貼圖，所以 baseColor 貼圖要做成**接近白色或淺灰的舊化圖**，實際顏色放在 baseColorFactor，換色後舊化才會留著。
 

@@ -36,6 +36,7 @@ export const MODEL_NODES = {
   'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
   'rotor-sync': ['rotor-frame', 'rotor-w', 'rotor-e', 'chalk-w', 'chalk-e', 'clutch-w', 'clutch-e', 'wheel-w', 'wheel-e', 'sleeve-w', 'sleeve-e', 'phase-meter', 'meter-needle', 'meter-lamp', 'sync-console', 'trial-button', 'trial-lamp', 'couple-lever', 'lever-arm', 'lever-lamp'],
   'clutch-pack': ['clutch-housing', 'pack-shaft', 'pack-lamp', 'layer-1', 'layer-2', 'layer-3', 'layer-4', 'layer-5', 'parts-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'rack-hook-8', 'scrap-bin', 'bin-drop', 'clutch-cover', 'pressure-plate', 'friction-disc', 'steel-plate'],
+  'station-shell': ['side-wall', 'side-wall-door', 'door-a', 'door-b', 'door-lamp', 'hull-end', 'hull-edge'],
   'station-backdrops': ['generator', 'generator-rotor', 'generator-lamp', 'charge-pad', 'pad-lamp', 'charger-kiosk', 'charger-screen', 'service-door', 'service-door-lamp', 'battery-cabinet', 'cabinet-lamp'],
 };
 
@@ -66,6 +67,7 @@ const PLACEHOLDERS = {
   'rotor-sync': rotorSyncPlaceholder,
   'clutch-pack': clutchPackPlaceholder,
   'station-backdrops': stationBackdropsPlaceholder,
+  'station-shell': () => new THREE.Group(), // 沒有外殼模型時，房間保留程式畫的低側牆
 };
 
 const loader = new GLTFLoader();
@@ -85,12 +87,44 @@ export async function loadModel(name) {
       gltf.scene.traverse((o) => {
         if (o.isMesh) o.castShadow = o.receiveShadow = true;
       });
+      layerBySize(gltf.scene);
       return { root: gltf.scene, source: 'glb', animations: gltf.animations };
     }
   } catch {
     console.info(`[模型] 找不到 ${name}.glb，使用占位模型。`);
   }
   return { root: PLACEHOLDERS[name](), source: 'placeholder', animations: [] };
+}
+
+/**
+ * Codex 的硬表面模型常把細節（孔、色條、鎖、斜紋、管座）貼在面板上的同一個平面（相距 0 到 1 mm），
+ * 鏡頭一動就互相閃爍（z-fighting）。依零件大小分層：越小的零件深度往前推一點，固定畫在它貼著的面板上面。
+ * 推的量很小（約 1 mm 上下），只影響幾乎貼在一起的面。材質依層級各複製一份，同一層的零件仍共用。
+ */
+const sizeBox = new THREE.Box3();
+const sizeVec = new THREE.Vector3();
+export function layerBySize(root) {
+  root.updateMatrixWorld(true);
+  const copies = new Map();
+  const layered = (m, level) => {
+    const key = `${m.uuid}:${level}`;
+    if (!copies.has(key)) {
+      const c = m.clone();
+      c.polygonOffset = true;
+      c.polygonOffsetFactor = -0.1 * level;
+      c.polygonOffsetUnits = -level;
+      copies.set(key, c);
+    }
+    return copies.get(key);
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const d = sizeBox.setFromObject(o).getSize(sizeVec).length();
+    // 4 m 以上是第 0 層，每小一半多兩層，最多 12 層（約 6 cm 以下）
+    const level = Math.max(0, Math.min(12, Math.round(-Math.log2(Math.max(d, 1e-3) / 4) * 2)));
+    if (!level) return;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => layered(m, level)) : layered(o.material, level);
+  });
 }
 
 /** 讓節點擁有自己的材質副本，改顏色時不會影響共用同一材質的其他部件。 */

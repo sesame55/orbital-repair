@@ -20,6 +20,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
+renderer.localClippingEnabled = true; // 站體外殼：有門的側牆用裁切平面拼接
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#040608');
@@ -36,6 +37,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6, near: 1, far: 25 });
 sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.02; // 和光線接近平行的面（外殼牆的正面切口、殼邊）不會出現陰影斜紋
 scene.add(sun);
 const planetLight = new THREE.DirectionalLight('#7fd8ff', 0.6);
 planetLight.position.set(-6, -2, -8);
@@ -869,7 +871,7 @@ function frame(now) {
     moveRobot(dt);
     updateAction(dt);
     updateTransit();
-    station.update(dt, now / 1000);
+    station.update(dt, now / 1000, robot, !!transit);
     ctl.robot.position.set(robot.x, ctl.robotY?.(robot) ?? 0, robot.z);
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();
