@@ -49,8 +49,11 @@ function segs(x0, x1) {
   return Array.from({ length: n }, (_, i) => ({ x: x0 + i * w, w }));
 }
 
-/** 模型節點照 list（每段的擺放矩陣）畫很多份：節點底下每個網格各一個 InstancedMesh，共用幾何和材質。 */
-function instances(name, list) {
+/**
+ * 模型節點照 list（每段的擺放矩陣）畫很多份：節點底下每個網格各一個 InstancedMesh，共用幾何和材質。
+ * cast：要不要投影子（地板、地板下的結構、溝底、窗外軌道投的影子看不到，關掉省一次陰影繪製）。
+ */
+function instances(name, list, { cast = true } = {}) {
   const g = new THREE.Group();
   const node = structure?.getObjectByName(name);
   if (!node || !list.length) return g;
@@ -61,7 +64,8 @@ function instances(name, list) {
     const rel = inv.clone().multiply(o.matrixWorld);
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, tmpM.multiplyMatrices(m, rel)));
-    im.castShadow = im.receiveShadow = true;
+    im.castShadow = cast;
+    im.receiveShadow = true;
     im.computeBoundingSphere();
     g.add(im);
   });
@@ -401,6 +405,7 @@ export function buildRoom(scene, opts) {
   const depth = 6.2;
   const S = structure; // 030 的模型（沒載到是 null，用程式畫的）
   const tx = trench?.x ?? 0;
+  ctx.trench = trench ? { x: tx, halfWidth: trench.halfWidth, depth: trench.depth } : null;
   const stripsAt = (edge) => trench
     ? [[-room.halfWidth, tx - trench.halfWidth - edge], [tx + trench.halfWidth + edge, room.halfWidth]]
     : [[-room.halfWidth, room.halfWidth]];
@@ -436,7 +441,9 @@ export function buildRoom(scene, opts) {
     for (const [a0, a1, b0, b1] of piecesOf(stripsAt(0))) {
       for (const s of segs(a0, a1)) slabs.push(place(s.x, -0.05, (b0 + b1) / 2, { sx: s.w, sz: (b1 - b0) / depth }));
     }
-    world.add(instances('floor-tile', tiles), instances('floor-slab-1m', slabs));
+    // 地板下的結構另外放一組：上層有 023 的樓板（deck-slab-lift）時由站體藏起來，換成樓板
+    ctx.floorSlab = instances('floor-slab-1m', slabs, { cast: false });
+    world.add(instances('floor-tile', tiles, { cast: false }), ctx.floorSlab);
   }
   if (trench && S) {
     // 溝壁、溝邊、溝底：沿 Z 六段；右邊那面繞 Y 轉半圈（不用鏡像，instancing 才不會翻面）
@@ -448,7 +455,7 @@ export function buildRoom(scene, opts) {
       edges.push(place(tx - hw, 0, zb, { sz: len }), place(tx + hw, 0, zf, { ry: Math.PI, sz: len }));
       floors.push(place(tx, -trench.depth, zb, { sx: (hw * 2) / 2.44, sz: len }));
     }
-    world.add(instances('trench-wall-1m', walls), instances('trench-edge-1m', edges), instances('trench-floor-1m', floors));
+    world.add(instances('trench-wall-1m', walls), instances('trench-edge-1m', edges), instances('trench-floor-1m', floors, { cast: false }));
   } else if (trench) {
     const TRENCH = trench;
     for (const s of [-1, 1]) {
@@ -650,7 +657,7 @@ export function buildRoom(scene, opts) {
   const TRACK_TOP = -0.15; // 模型版的軌道頂面
   const train = new THREE.Group();
   if (S) {
-    const track = instances('track-6m', Array.from({ length: 10 }, (_, i) => place(-30 + i * 6, TRACK_TOP, -6.2)));
+    const track = instances('track-6m', Array.from({ length: 10 }, (_, i) => place(-30 + i * 6, TRACK_TOP, -6.2)), { cast: false });
     if (!ctx.outside) outside.add(track);
     const car = S.getObjectByName('maglev-car').clone(true);
     car.position.set(0, TRACK_TOP - TRACK_Y, 0);

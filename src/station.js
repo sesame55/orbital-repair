@@ -73,7 +73,8 @@ export const LINKS = [
   { from: 'service', to: '1-1', kind: 'door', via: '服務艙的側門' },
   { from: '1-1', to: '1-2', kind: 'door', via: '側門（1-1 的平台升起、過得了維修溝才到得了）' },
   { from: '1-2', to: '1-3', kind: 'door', via: '側門（閘門修好、月台送電後打開）' },
-  { from: '1-3', to: '1-4', kind: 'lift', via: '升降平台，載機器人上到上層' },
+  // slab：上面那間地板下的樓板（023 deck-slab-lift，開口給平台穿過，開口邊有護欄）
+  { from: '1-3', to: '1-4', kind: 'lift', via: '升降平台，載機器人上到上層', slab: 'deck-slab-lift' },
   { from: '1-4', to: '2-1', kind: 'door', via: '側門（備援電池供電後打開）' },
   { from: '2-1', to: '2-2', kind: 'door', via: '側門（貨運升降機恢復後打開）' },
   { from: '2-2', to: '2-3', kind: 'door', via: '側門（輸送帶恢復後打開）' },

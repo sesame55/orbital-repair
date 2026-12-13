@@ -18,6 +18,15 @@ export const SWITCHBOX = { x: 0.15, z: -2.45, halfW: 0.8, halfD: 0.35 };
 export const LIFT = { x: 3.5, z: -2.05, deck: { x0: -2.3, x1: 2.3, z0: 0.05, z1: 1.95 }, deckTop: 0.028, rise: 4 };
 /** 地板開口：平台（含後面的軸承座）上下穿過的地方。 */
 export const FLOOR_HOLE = { x0: LIFT.x + LIFT.deck.x0 - 0.1, x1: ROOM.halfWidth, z0: ROOM.wallZ, z1: LIFT.z + LIFT.deck.z1 + 0.1 };
+/**
+ * 開口邊的護欄（023 deck-slab-lift 的 lift-rail）：左邊一道、前緣兩道，前緣中間（對著平台中心）留缺口給機器人走上平台。
+ * 座標照模型（左邊那道在開口左緣外 0.1，前緣那道在開口前緣外 0.12）。
+ */
+export const LIFT_RAILS = [
+  { x0: FLOOR_HOLE.x0 - 0.1, z0: ROOM.wallZ, x1: FLOOR_HOLE.x0 - 0.1, z1: FLOOR_HOLE.z1 + 0.12 },
+  { x0: FLOOR_HOLE.x0 - 0.1, z0: FLOOR_HOLE.z1 + 0.12, x1: LIFT.x - 0.87, z1: FLOOR_HOLE.z1 + 0.12 },
+  { x0: LIFT.x + 0.87, z0: FLOOR_HOLE.z1 + 0.12, x1: ROOM.halfWidth, z1: FLOOR_HOLE.z1 + 0.12 },
+];
 // 充電推車（沿用 004）：左格是充電格
 export const CHARGE_CART = { x: 4.6, z: 0.75, halfX: 0.55, halfZ: 0.33 };
 // 通往 2-1 的左側門：z 由站體程式依兩邊房間的可走範圍決定（stationScene 的 doorZ），這裡寫死同一個值，
@@ -87,10 +96,14 @@ const OBSTACLES = [
   ...PROPS,
 ];
 const RAIL_HALF = 0.05;
-const railBoxes = RAILS.map((r) => ({
+const toBox = (r) => ({
   x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2,
   halfX: Math.abs(r.x1 - r.x0) / 2 + RAIL_HALF, halfZ: Math.abs(r.z1 - r.z0) / 2 + RAIL_HALF,
-}));
+});
+const railBoxes = [...RAILS, ...LIFT_RAILS].map(toBox);
+const liftRailBoxes = LIFT_RAILS.map(toBox);
+// 開口護欄只用車身半寬擋（ROBOT_R 比車身寬），切換箱旋鈕前的站位才站得到
+const BODY_R = 0.3;
 
 /** 機器人中心點能不能站在 (x, z)。passable：平台升好，可以過溝。 */
 export function walkable(x, z, passable) {
@@ -100,6 +113,9 @@ export function walkable(x, z, passable) {
   }
   for (const o of OBSTACLES) {
     if (Math.abs(x - o.x) < o.halfX + ROBOT_R && Math.abs(z - o.z) < o.halfZ + ROBOT_R) return false;
+  }
+  for (const o of liftRailBoxes) {
+    if (Math.abs(x - o.x) < o.halfX + BODY_R && Math.abs(z - o.z) < o.halfZ + BODY_R) return false;
   }
   return true;
 }

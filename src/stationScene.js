@@ -163,6 +163,50 @@ const deckClip = (y0, above = false) => [
   new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y0 - (above ? 0.05 : 0.75))),
   new THREE.Plane(new THREE.Vector3(0, -1, 0), y0 + 3.95),
 ];
+/**
+ * 升降平台的樓板（023 deck-slab-lift）：放在上面那間的地板下（樓板根節點在下面那間 y 2.88），開口給平台穿過，
+ * 開口邊的護欄（lift-rail）在上面那間的地板上。房間的地板下結構（030 floor-slab-1m）藏起來，換成樓板。
+ * 房間結構沒載到時（地板是整塊方塊，開口的邊會和樓板共面）不放。
+ */
+function buildLiftSlab(root, ctx, name) {
+  const node = root.getObjectByName(name);
+  if (!node || !ctx.floorSlab) return null;
+  const slab = node.clone(true);
+  slab.position.set(0, SLAB_Y - DECK_HEIGHT, 0);
+  slab.rotation.set(0, 0, 0);
+  const g = new THREE.Group();
+  g.add(slab);
+  if (ctx.trench) g.add(...cutTrench(slab, ctx.trench));
+  ctx.floorSlab.visible = false;
+  return g;
+}
+
+/**
+ * 樓板模型沒有挖維修溝（1-4 的溝深 0.75，樓板頂面在地板下 5 cm）：碰到溝的零件藏起來；
+ * 橫跨整條溝的大塊（樓板本體、正面厚邊）換成溝左右兩塊和溝底下一條，用原本的材質。回傳補上的方塊（房間座標）。
+ */
+function cutTrench(slab, t) {
+  slab.updateMatrixWorld(true);
+  const x0 = t.x - t.halfWidth, x1 = t.x + t.halfWidth, yb = -t.depth - 0.1; // 溝底板的底面
+  const cut = new THREE.Box3(new THREE.Vector3(x0, yb, -4), new THREE.Vector3(x1, 0.02, 4));
+  const hits = [];
+  slab.traverse((o) => {
+    if (o.isMesh && new THREE.Box3().setFromObject(o).intersectsBox(cut)) hits.push(o);
+  });
+  const fill = [];
+  for (const o of hits) {
+    o.visible = false;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.max.x - b.min.x < x1 - x0) continue; // 溝範圍裡的小零件：拿掉就好
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const d = b.max.z - b.min.z, zc = (b.min.z + b.max.z) / 2;
+    for (const [a0, a1, c0, c1] of [[b.min.x, x0, b.min.y, b.max.y], [x1, b.max.x, b.min.y, b.max.y], [x0, x1, b.min.y, yb]]) {
+      if (a1 - a0 > 0.01 && c1 - c0 > 0.01) fill.push(box(a1 - a0, c1 - c0, d, m, (a0 + a1) / 2, (c0 + c1) / 2, zc));
+    }
+  }
+  return fill;
+}
+
 /** 從 a 搭升降平台到 b，b 在上面幾公尺（不是升降平台回傳 0）。 */
 export function liftRise(a, b) {
   if (!LINKS.some((l) => l.kind === 'lift' && l.from === a && l.to === b)) return 0;
@@ -494,6 +538,14 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     const edge = root.getObjectByName('hull-edge').clone(true);
     edge.position.set(0, -0.01, SHELL_DEPTH); // 頂面壓低 1 cm：和地板頂面（y 0）同高會互相閃爍
     parent.add(edge);
+    // 升降平台上來的那間：地板下換成有開口的樓板
+    for (const l of LINKS) {
+      if (!l.slab) continue;
+      const upper = worldOffset(l.from).y > worldOffset(l.to).y ? l.from : l.to;
+      if (upper !== id) continue;
+      const slab = buildLiftSlab(root, ctx, l.slab);
+      if (slab) parent.add(slab);
+    }
   }
 
   /** 外壁甲板：後牆換成護欄、氣密艙或設備牆；正面地板下放艙頂殼邊。 */

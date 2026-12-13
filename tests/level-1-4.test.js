@@ -228,3 +228,24 @@ it('站體：1-4 的左側門（閘門）z 和站體程式算的一樣', async (
   assert.equal(z, L14.SIDE_DOOR.z);
   assert.ok(Math.abs(L14.EXIT.z - z) < 0.01);
 });
+
+it('開口護欄（023 lift-rail）：從平台走得到起點、要從前緣缺口出去，各站位站得到', async () => {
+  const L13 = await import('../src/levels/1-3/layout.js');
+  const L14 = await import('../src/levels/1-4/layout.js');
+  const { findPath } = await import('../src/pathfind.js');
+  const walk = (x, z) => L14.walkable(x, z, false);
+  const path = findPath(L13.EXIT, L14.START, walk, () => true);
+  assert.ok(path && path.length, '平台上走不到起點');
+  // 前緣那道護欄的高度（z）上，路線要在缺口裡
+  const front = L14.LIFT_RAILS[1].z0;
+  const pts = [L13.EXIT, ...path];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    if ((a.z - front) * (b.z - front) > 0) continue;
+    const x = a.x + ((b.x - a.x) * (front - a.z)) / (b.z - a.z);
+    assert.ok(x > L14.LIFT_RAILS[1].x1 && x < L14.LIFT_RAILS[2].x0, `穿過護欄 x ${x}`);
+  }
+  // 左邊那道護欄擋住：開口左邊走不進平台
+  assert.ok(!walk(L14.LIFT_RAILS[0].x0, -1.0));
+  for (const spot of L14.SPOTS) assert.ok(walk(spot.x, spot.z), spot.id);
+});
