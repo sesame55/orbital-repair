@@ -193,3 +193,7 @@
 | roof-walk | 12.0 × 1.201 × 6.2 | 42020 |
 | side-wall | 0.22 × 2.88 × 6.2023 | 17259 |
 | side-wall-door | 0.22 × 2.88 × 6.2023 | 20801 |
+
+## 2026-12-13 Claude 整合
+
+v0.2 壓縮成 `assets/models/station-shell.glb`（8.87 MB）。`hatch-lift` 已換上（2-4 → 3-1、艙口 → 4-1 鏡像都正常）。`deck-slab-lift` 還沒接，1-3 → 1-4 仍用地板開洞，之後另外整合。

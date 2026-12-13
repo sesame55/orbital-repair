@@ -85,3 +85,7 @@
 | couple-lever | 0.5 × 1.422 × 0.4685 | 4428 |
 | rotor-frame | 9.485 × 2.203 × 1.837 | 97564 |
 | sync-console | 0.6 × 1.0465 × 0.4715 | 3504 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/rotor-sync.glb`（3.45 MB），4-1 載入模型，無錯誤。

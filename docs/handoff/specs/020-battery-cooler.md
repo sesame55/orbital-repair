@@ -75,3 +75,7 @@
 |---|---|---:|
 | condenser-unit | 3.6 × 1.339 × 0.882 | 34156 |
 | cooler-cabinet | 2.0 × 2.0 × 0.94 | 17120 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/battery-cooler.glb`（2.51 MB），2-4 載入模型，節點齊全，無錯誤。

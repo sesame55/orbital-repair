@@ -78,3 +78,7 @@
 | antenna | 3.0 × 2.808 × 3.0 | 21924 |
 | antenna-console | 2.0 × 1.4 × 0.6865 | 6532 |
 | shutter-post | 0.858 × 1.25 × 0.238 | 3504 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/relay-antenna.glb`（1.36 MB），3-1 載入模型，天線和控制台位置正常。

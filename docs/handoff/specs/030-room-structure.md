@@ -203,3 +203,7 @@
 | window-head-1m | 1.0 × 0.56 × 0.328 | 980 |
 | window-mullion | 0.28 × 1.42 × 0.34 | 328 |
 | window-sill-1m | 1.0 × 0.9 × 0.3083 | 453 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/room-structure.glb`（1.33 MB），節點齊全。**還沒進遊戲**：要先把 `room.js` 的牆、地板改成 1 m 分段組裝，之後另外整合。

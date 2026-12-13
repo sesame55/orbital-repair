@@ -44,6 +44,8 @@ export const DECOR_MODELS = ['station-backdrops'];
 // 外壁沒有側牆，房間之間沿甲板直接走過去。後牆換掉：3-1 是甲板護欄和燈柱，3-2 是氣密艙外殼（它的正面就是牆），
 // 3-3、3-4 的設備掛在後面，立一道設備牆（上面鏤空看得到星空）。正面地板下是艙頂的殼邊（023 hull-edge-roof）。
 const DECK_MODEL = 'outer-deck';
+const ROUTE_MODEL = 'catwalk-roof'; // 031 步橋與轉軌站艙頂
+const ROUTE_ROOMS = ['catwalk', 'roof', 'hatch'];
 const OUTSIDE_BACK = { '3-2': 'hut', '3-3': 'equip', '3-4': 'equip', roof: 'radiator' }; // 其他外壁房間是護欄
 
 // ---------- 連絡步橋與轉軌站艙頂（031；模型交付前程式畫） ----------
@@ -519,30 +521,43 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     }
     // 模型沒載好就留著原本的後牆
     if (replaced && ctx.backWall) ctx.backWall.visible = false;
+    // 031 的模型：有就用模型，燈的材質各複製一份（程式改顏色時不影響別的）
+    const routeSrc = assets[ROUTE_MODEL]?.source === 'glb' ? assets[ROUTE_MODEL].root : null;
+    const part = (name, lampNames = []) => {
+      const n = routeSrc?.getObjectByName(name);
+      if (!n) return null;
+      const c = n.clone(true);
+      c.position.set(0, 0, 0);
+      c.rotation.set(0, 0, 0);
+      const lamps = lampNames.map((ln) => c.getObjectByName(ln)).filter(Boolean);
+      for (const l of lamps) l.traverse((o) => o.isMesh && (o.material = o.material.clone()));
+      return { group: c, lamps };
+    };
     if (kind === 'radiator') {
-      const rad = buildRadiator();
+      const rad = part('roof-radiator')?.group ?? buildRadiator();
       rad.position.z = ROOM.wallZ;
       parent.add(rad);
       if (ctx.backWall) ctx.backWall.visible = false;
     }
     // 連絡步橋和兩端的門架、艙頂艙口那間的訊號桅杆（031）
     if (id === 'catwalk') {
-      const b = buildBridge();
+      const b = part('catwalk-bridge', ['bridge-lamp']) ?? buildBridge();
       b.group.position.x = ROOM.halfWidth + 0.1;
-      const head = buildBridgeHead();
+      const head = part('bridge-head', ['head-lamp']) ?? buildBridgeHead();
       head.group.position.x = 5.6;
       parent.add(b.group, head.group);
       routeLights.push(...b.lamps, ...head.lamps);
     }
     if (id === 'roof') {
-      const head = buildBridgeHead();
+      const head = part('bridge-head', ['head-lamp']) ?? buildBridgeHead();
       head.group.position.x = -5.6;
       head.group.scale.x = -1;
       parent.add(head.group);
       routeLights.push(...head.lamps);
     }
     if (id === 'hatch') {
-      const m = buildMast();
+      const pm = part('signal-mast', ['mast-beacon']);
+      const m = pm ? { group: pm.group, beacon: pm.lamps[0], lamps: pm.lamps } : buildMast();
       m.group.position.set(2.6, 0, -2.55);
       parent.add(m.group);
       beacons.push(m);
@@ -711,7 +726,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
         const def = defOf(n);
         const decor = !roomById(n).level && DECOR[n];
         if (!def && !decor) continue;
-        await loadModels(def ? def.models : DECOR_MODELS);
+        await loadModels(def ? def.models : ROUTE_ROOMS.includes(n) ? [...DECOR_MODELS, ROUTE_MODEL] : DECOR_MODELS);
         if (my !== token) return;
         const holder = new THREE.Group();
         scene.add(holder);
@@ -756,7 +771,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
      */
     async showRoute(ids) {
       const my = token;
-      await loadModels([SHELL, DECK_MODEL, ...DECOR_MODELS]);
+      await loadModels([SHELL, DECK_MODEL, ROUTE_MODEL, ...DECOR_MODELS]);
       if (my !== token) return;
       for (const n of ids) {
         if (live.some((r) => r.id === n) || !DECOR[n]) continue;

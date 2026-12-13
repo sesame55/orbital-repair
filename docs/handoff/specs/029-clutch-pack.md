@@ -92,3 +92,7 @@
 | pressure-plate | 0.58 × 0.58 × 0.05 | 6000 |
 | scrap-bin | 0.688 × 0.621 × 0.6996 | 1876 |
 | steel-plate | 0.54 × 0.54 × 0.025 | 5328 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/clutch-pack.glb`（1.61 MB），4-2 載入模型，無錯誤。

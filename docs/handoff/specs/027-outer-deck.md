@@ -118,3 +118,7 @@
 | deck-mast | 0.3425 × 1.8835 × 0.3165 | 2936 |
 | deck-rail | 12.0 × 1.006 × 0.2805 | 11132 |
 | equipment-wall | 11.8 × 2.95 × 0.285 | 14836 |
+
+## 2026-12-13 Claude 整合
+
+v0.3 壓縮成 `assets/models/outer-deck.glb`（3.16 MB）。`equipment-wall` 已換上 3-3、3-4 的設備牆。

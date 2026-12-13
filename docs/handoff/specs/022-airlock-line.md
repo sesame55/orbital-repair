@@ -91,3 +91,7 @@
 | pipe-flange | 0.26 × 0.28 × 0.397 | 4172 |
 | pipe-straight | 1.0 × 0.12 × 0.12 | 380 |
 | pipe-valve | 0.34 × 1.298 × 0.306 | 3996 |
+
+## 2026-12-13 Claude 整合
+
+壓縮成 `assets/models/airlock-line.glb`（1.35 MB），3-2 載入模型，和 027 `airlock-hut` 對得上。
