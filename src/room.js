@@ -3,7 +3,70 @@
 // 美術方向：暗色工業風（docs/handoff/reference/concept-art.png）——舊化鋼板、
 // 青灰烤漆牆板、黃黑警示斜紋、金黃護欄、銅管、橘黃暖光燈。
 import * as THREE from 'three';
-import { box, mat } from './models.js';
+import { box, mat, ownMaterials, setLight } from './models.js';
+
+// ---------- 030 房間結構模型 ----------
+// 模型載好後，後牆、舷窗、地板、維修溝、護欄、窗外軌道和列車改用模型的段拼起來（重複的段用 instancing 畫）；
+// 沒載到就用下面程式畫的。
+
+export const ROOM_MODEL = 'room-structure';
+let structure = null;
+const STRUCT_LIGHTS = {
+  'trench-light': ['#3bd6e0', 1.6],
+  'trench-guide': ['#2b9fb0', 1.3],
+  'car-windows': ['#62f3eb', 1.2],
+  'car-headlight': ['#fff2d0', 1.6],
+};
+
+/** main 載完模型後呼叫：燈設成發光色、舷窗玻璃設成幾乎全透明；之後蓋的房間改用模型。 */
+export function setRoomStructure(asset) {
+  const root = asset?.source === 'glb' ? asset.root : null;
+  if (!root || root === structure) return;
+  for (const [name, [color, k]] of Object.entries(STRUCT_LIGHTS)) {
+    const n = root.getObjectByName(name);
+    if (!n) continue;
+    ownMaterials(n);
+    setLight(n, color, k);
+  }
+  root.getObjectByName('window-glass-1m')?.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false, roughness: 0.05 });
+  });
+  structure = root;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const tmpM = new THREE.Matrix4();
+/** 一段模型放在哪裡：位置、繞 Y 轉、沿各軸縮放。 */
+const place = (x, y, z, { ry = 0, sx = 1, sy = 1, sz = 1 } = {}) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(sx, sy, sz));
+
+/** 把 x0 到 x1 切成約 1 m 的段：[{ x: 左端, w: 寬 }]，每段一樣寬（0.75 到 1.25 m 之間）。 */
+function segs(x0, x1) {
+  const n = Math.max(1, Math.round(x1 - x0));
+  const w = (x1 - x0) / n;
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * w, w }));
+}
+
+/** 模型節點照 list（每段的擺放矩陣）畫很多份：節點底下每個網格各一個 InstancedMesh，共用幾何和材質。 */
+function instances(name, list) {
+  const g = new THREE.Group();
+  const node = structure?.getObjectByName(name);
+  if (!node || !list.length) return g;
+  node.updateWorldMatrix(true, true);
+  const inv = node.matrixWorld.clone().invert();
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    const rel = inv.clone().multiply(o.matrixWorld);
+    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, tmpM.multiplyMatrices(m, rel)));
+    im.castShadow = im.receiveShadow = true;
+    im.computeBoundingSphere();
+    g.add(im);
+  });
+  return g;
+}
 
 // ---------- 程式產生的舊化貼圖（固定亂數種子，每次看起來一樣） ----------
 
@@ -336,25 +399,57 @@ export function buildRoom(scene, opts) {
   // 地板；有維修溝時分成左右兩塊，中間是溝（溝中心 trench.x，預設 0）。
   // floorHole：{ x0, x1, z0, z1 } 地板挖空的地方（1-4 讓 1-3 的升降平台穿上來；3-1 的艙口由站體 ctx 給）
   const depth = 6.2;
+  const S = structure; // 030 的模型（沒載到是 null，用程式畫的）
   const tx = trench?.x ?? 0;
-  const strips = trench
-    ? [[-room.halfWidth, tx - trench.halfWidth], [tx + trench.halfWidth, room.halfWidth]]
+  const stripsAt = (edge) => trench
+    ? [[-room.halfWidth, tx - trench.halfWidth - edge], [tx + trench.halfWidth + edge, room.halfWidth]]
     : [[-room.halfWidth, room.halfWidth]];
-  for (const [x0, x1] of strips) {
+  // 地板分成幾塊長方形 [x0, x1, z0, z1]：避開維修溝和 floorHole
+  const piecesOf = (strips) => {
     const pieces = [];
-    const h = floorHole && floorHole.x1 > x0 && floorHole.x0 < x1 ? floorHole : null;
-    if (!h) pieces.push([x0, x1, -depth / 2, depth / 2]);
-    else {
-      const hx0 = Math.max(x0, h.x0), hx1 = Math.min(x1, h.x1);
-      pieces.push([x0, hx0, -depth / 2, depth / 2], [hx1, x1, -depth / 2, depth / 2]);
-      pieces.push([hx0, hx1, -depth / 2, h.z0], [hx0, hx1, h.z1, depth / 2]);
+    for (const [x0, x1] of strips) {
+      const h = floorHole && floorHole.x1 > x0 && floorHole.x0 < x1 ? floorHole : null;
+      if (!h) pieces.push([x0, x1, -depth / 2, depth / 2]);
+      else {
+        const hx0 = Math.max(x0, h.x0), hx1 = Math.min(x1, h.x1);
+        pieces.push([x0, hx0, -depth / 2, depth / 2], [hx1, x1, -depth / 2, depth / 2]);
+        pieces.push([hx0, hx1, -depth / 2, h.z0], [hx0, hx1, h.z1, depth / 2]);
+      }
     }
-    for (const [a0, a1, b0, b1] of pieces) {
-      if (a1 - a0 < 0.01 || b1 - b0 < 0.01) continue;
+    return pieces.filter(([a0, a1, b0, b1]) => a1 - a0 >= 0.01 && b1 - b0 >= 0.01);
+  };
+  if (!S) {
+    for (const [a0, a1, b0, b1] of piecesOf(stripsAt(0))) {
       world.add(box(a1 - a0, 0.75, b1 - b0, floorMat(a1 - a0, b1 - b0), (a0 + a1) / 2, -0.375, (b0 + b1) / 2));
     }
+  } else {
+    // 地板磚 1.5 × 1.5 鋪滿（每塊略為縮放湊滿）；溝邊 0.21 留給 trench-edge，不鋪磚（不共面）
+    const tiles = [], slabs = [];
+    for (const [a0, a1, b0, b1] of piecesOf(stripsAt(trench ? 0.21 : 0))) {
+      const nx = Math.max(1, Math.round((a1 - a0) / 1.5)), nz = Math.max(1, Math.round((b1 - b0) / 1.5));
+      const w = (a1 - a0) / nx, d = (b1 - b0) / nz;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        tiles.push(place(a0 + (i + 0.5) * w, 0, b0 + (j + 0.5) * d, { sx: w / 1.5, sz: d / 1.5 }));
+      }
+    }
+    // 地板下的結構：沿 X 每 1 m 一段，深度照這一塊縮放
+    for (const [a0, a1, b0, b1] of piecesOf(stripsAt(0))) {
+      for (const s of segs(a0, a1)) slabs.push(place(s.x, -0.05, (b0 + b1) / 2, { sx: s.w, sz: (b1 - b0) / depth }));
+    }
+    world.add(instances('floor-tile', tiles), instances('floor-slab-1m', slabs));
   }
-  if (trench) {
+  if (trench && S) {
+    // 溝壁、溝邊、溝底：沿 Z 六段；右邊那面繞 Y 轉半圈（不用鏡像，instancing 才不會翻面）
+    const n = 6, len = depth / n, ky = trench.depth / 0.75, hw = trench.halfWidth;
+    const walls = [], edges = [], floors = [];
+    for (let i = 0; i < n; i++) {
+      const zb = -depth / 2 + i * len, zf = depth / 2 - i * len;
+      walls.push(place(tx - hw, 0, zb, { sy: ky, sz: len }), place(tx + hw, 0, zf, { ry: Math.PI, sy: ky, sz: len }));
+      edges.push(place(tx - hw, 0, zb, { sz: len }), place(tx + hw, 0, zf, { ry: Math.PI, sz: len }));
+      floors.push(place(tx, -trench.depth, zb, { sx: (hw * 2) / 2.44, sz: len }));
+    }
+    world.add(instances('trench-wall-1m', walls), instances('trench-edge-1m', edges), instances('trench-floor-1m', floors));
+  } else if (trench) {
     const TRENCH = trench;
     for (const s of [-1, 1]) {
       // 溝邊：黃黑警示斜紋和青色光條
@@ -396,37 +491,60 @@ export function buildRoom(scene, opts) {
     if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
     back.add(box(x1 - x0, y1 - y0, 0.3, wallMat(x1 - x0, y1 - y0), (x0 + x1) / 2, (y0 + y1) / 2, z + dz));
   };
+  // 模型版：牆段原點在左端、底邊、牆的背面；兩端伸進側牆 0.1
+  const W = S ? { 'back-wall-1m': [], 'back-wall-header-1m': [], 'window-sill-1m': [], 'window-head-1m': [], 'window-glass-1m': [], 'window-mullion': [] } : null;
+  const backZ0 = z - 0.15;
+  const ext = (x) => (x <= -room.halfWidth + 1e-3 ? x - 0.1 : x >= room.halfWidth - 1e-3 ? x + 0.1 : x);
+  const wallSegs = (name, x0, x1, y, sy = 1) => {
+    if (x1 - x0 < 0.001) return;
+    for (const s of segs(ext(x0), ext(x1))) W[name].push(place(s.x, y, backZ0, { sx: s.w, sy }));
+  };
+  const solid = (x0, x1) => (W ? wallSegs('back-wall-1m', x0, x1, 0) : wallBox(x0, x1, 0, H, -0.02));
   const holeL = hole ? hole.x - hole.w / 2 : Infinity, holeR = hole ? hole.x + hole.w / 2 : Infinity;
   const spans = [[winL, winR, 'window'], ...(hole ? [[holeL, holeR, 'hole']] : [])].sort((a, b) => a[0] - b[0]);
   let cursor = -room.halfWidth;
   const kickSpans = [];
   for (const [x0, x1, kind] of spans) {
-    wallBox(cursor, x0, 0, H, -0.02);
+    solid(cursor, x0);
     if (x0 - cursor > 0.01) kickSpans.push([cursor, x0]);
     if (kind === 'window') {
-      wallBox(x0, x1, 0, 0.9);
-      wallBox(x0, x1, 2.32, H);
+      if (W) {
+        wallSegs('window-sill-1m', x0, x1, 0);
+        wallSegs('window-head-1m', x0, x1, 2.32);
+        wallSegs('window-glass-1m', x0, x1, 0.9);
+      } else {
+        wallBox(x0, x1, 0, 0.9);
+        wallBox(x0, x1, 2.32, H);
+      }
       kickSpans.push([x0, x1]);
+    } else if (W) {
+      wallSegs('back-wall-header-1m', x0, x1, hole.h, (H - hole.h) / 0.28);
     } else {
       wallBox(x0, x1, hole.h, H, -0.02);
     }
     cursor = x1;
   }
-  wallBox(cursor, room.halfWidth, 0, H, -0.02);
+  solid(cursor, room.halfWidth);
   if (room.halfWidth - cursor > 0.01) kickSpans.push([cursor, room.halfWidth]);
   // 舷窗窗框：粗鋼柱、上下框、螺栓
   const mullions = opts.mullions ?? (() => {
     const n = Math.max(1, Math.round((winR - winL) / 3.4));
     return Array.from({ length: n + 1 }, (_, i) => winL + 0.14 + ((winR - winL - 0.21) * i) / n);
   })();
-  for (const x of mullions) {
-    back.add(box(0.28, 1.5, 0.34, darkSteel, x, 1.61, z));
-    for (const y of [1.0, 2.22]) back.add(box(0.36, 0.1, 0.38, steel, x, y, z + 0.02));
+  if (W) {
+    // 模型的窗框做在舷窗上下段牆上，踢腳板做在牆段上
+    for (const x of mullions) W['window-mullion'].push(place(x, 0.9, backZ0));
+    for (const [name, list] of Object.entries(W)) back.add(instances(name, list));
+  } else {
+    for (const x of mullions) {
+      back.add(box(0.28, 1.5, 0.34, darkSteel, x, 1.61, z));
+      for (const y of [1.0, 2.22]) back.add(box(0.36, 0.1, 0.38, steel, x, y, z + 0.02));
+    }
+    back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 0.92, z + 0.02));
+    back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 2.3, z + 0.02));
   }
-  back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 0.92, z + 0.02));
-  back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 2.3, z + 0.02));
   // 牆腳警示斜紋（開口處不貼）
-  for (const [x0, x1] of kickSpans) {
+  for (const [x0, x1] of W ? [] : kickSpans) {
     const kick = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 0.22), mat('#ffffff', { map: repeat(hazard, (x1 - x0) / 0.6, 1), roughness: 0.7 }));
     kick.position.set((x0 + x1) / 2, 0.13, z + 0.152);
     back.add(kick);
@@ -485,7 +603,20 @@ export function buildRoom(scene, opts) {
   }
 
   // 護欄
-  for (const r of rails) world.add(railing(r, gold, darkSteel));
+  if (S) {
+    // 模型版：沿線段每 1 m 一段（左端一根立柱），最右端補一根收尾立柱；石墨加橘色
+    const list = [], ends = [];
+    for (const { x0, z0, x1, z1 } of rails) {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.01) continue;
+      const ry = Math.atan2(-(z1 - z0), x1 - x0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+      for (const s of segs(0, len)) list.push(place(x0 + ux * s.x, 0, z0 + uz * s.x, { ry, sx: s.w }));
+      ends.push(place(x1, 0, z1, { ry }));
+    }
+    world.add(instances('rail-1m', list), instances('rail-post-end', ends));
+  } else {
+    for (const r of rails) world.add(railing(r, gold, darkSteel));
+  }
 
   // 雜物：鋼製貨箱
   for (const p of props) world.add(crate(p, steel, darkSteel, hazard));
@@ -516,15 +647,25 @@ export function buildRoom(scene, opts) {
 
   // 軌道比月台低，從探索鏡頭才看得到列車停在舷窗後方
   const TRACK_Y = -0.7;
-  const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
-  rail.castShadow = false;
-  if (!ctx.outside) outside.add(rail); // 外壁甲板沒有後牆，看得到後面：不畫下層的軌道
+  const TRACK_TOP = -0.15; // 模型版的軌道頂面
   const train = new THREE.Group();
-  train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
-  for (let i = 0; i < 4; i++) {
-    train.add(box(0.5, 0.25, 0.04, mat('#62f3eb', { emissive: '#62f3eb' }), -1.1 + i * 0.72, 1.2, 0.56));
+  if (S) {
+    const track = instances('track-6m', Array.from({ length: 10 }, (_, i) => place(-30 + i * 6, TRACK_TOP, -6.2)));
+    if (!ctx.outside) outside.add(track);
+    const car = S.getObjectByName('maglev-car').clone(true);
+    car.position.set(0, TRACK_TOP - TRACK_Y, 0);
+    car.rotation.set(0, 0, 0);
+    train.add(car);
+  } else {
+    const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
+    rail.castShadow = false;
+    if (!ctx.outside) outside.add(rail); // 外壁甲板沒有後牆，看得到後面：不畫下層的軌道
+    train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
+    for (let i = 0; i < 4; i++) {
+      train.add(box(0.5, 0.25, 0.04, mat('#62f3eb', { emissive: '#62f3eb' }), -1.1 + i * 0.72, 1.2, 0.56));
+    }
+    train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   }
-  train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
   if (!ctx.outside) outside.add(train);

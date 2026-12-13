@@ -9,6 +9,7 @@ import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
+import { ROOM_MODEL, setRoomStructure } from './room.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -761,8 +762,10 @@ async function loadModels(def) {
 
 const pendingModels = {};
 async function loadModelNames(names) {
-  // 同一個模型同時被要兩次（鄰房和下一關）時只載一次
-  await Promise.all(names.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = m)))));
+  // 每間房都要房間結構（030）；同一個模型同時被要兩次（鄰房和下一關）時只載一次
+  const all = [...new Set([...names, ROOM_MODEL])];
+  await Promise.all(all.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = m)))));
+  setRoomStructure(assets[ROOM_MODEL]);
 }
 
 // ---------- 每一格 ----------
@@ -1051,7 +1054,7 @@ async function start() {
       get busy() { return ctl.busy; },
       get level() { return ctl; },
       loadLevel,
-      camera, assets, robot, station,
+      camera, assets, robot, station, scene,
     };
   }
   await loadLevel(index);
