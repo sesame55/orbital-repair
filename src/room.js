@@ -301,7 +301,7 @@ export function setRoomContext(ctx) {
 }
 
 export function buildRoom(scene, opts) {
-  const { room, trench, hole, rails = [], props = [] } = opts;
+  const { room, trench, hole, floorHole, rails = [], props = [] } = opts;
   const [winL, winR] = opts.window;
   const ctx = context ?? {};
   context = null;
@@ -332,29 +332,42 @@ export function buildRoom(scene, opts) {
   const copper = mat('#a0603a', { roughness: 0.4, metalness: 0.8 });
   const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.1 * k });
 
-  // 地板；有維修溝時分成左右兩塊，中間是溝
+  // 地板；有維修溝時分成左右兩塊，中間是溝（溝中心 trench.x，預設 0）。
+  // floorHole：{ x0, x1, z0, z1 } 地板挖空的地方（1-4 讓 1-3 的升降平台穿上來）
   const depth = 6.2;
-  if (!trench) {
-    world.add(box(room.halfWidth * 2, 0.75, depth, floorMat(room.halfWidth * 2, depth), 0, -0.375, 0));
-  } else {
+  const tx = trench?.x ?? 0;
+  const strips = trench
+    ? [[-room.halfWidth, tx - trench.halfWidth], [tx + trench.halfWidth, room.halfWidth]]
+    : [[-room.halfWidth, room.halfWidth]];
+  for (const [x0, x1] of strips) {
+    const pieces = [];
+    const h = floorHole && floorHole.x1 > x0 && floorHole.x0 < x1 ? floorHole : null;
+    if (!h) pieces.push([x0, x1, -depth / 2, depth / 2]);
+    else {
+      const hx0 = Math.max(x0, h.x0), hx1 = Math.min(x1, h.x1);
+      pieces.push([x0, hx0, -depth / 2, depth / 2], [hx1, x1, -depth / 2, depth / 2]);
+      pieces.push([hx0, hx1, -depth / 2, h.z0], [hx0, hx1, h.z1, depth / 2]);
+    }
+    for (const [a0, a1, b0, b1] of pieces) {
+      if (a1 - a0 < 0.01 || b1 - b0 < 0.01) continue;
+      world.add(box(a1 - a0, 0.75, b1 - b0, floorMat(a1 - a0, b1 - b0), (a0 + a1) / 2, -0.375, (b0 + b1) / 2));
+    }
+  }
+  if (trench) {
     const TRENCH = trench;
-    const slabW = room.halfWidth - TRENCH.halfWidth;
     for (const s of [-1, 1]) {
-      const cx = s * (TRENCH.halfWidth + slabW / 2);
-      const slab = box(slabW, 0.75, depth, floorMat(slabW, depth), cx, -0.375, 0);
-      world.add(slab);
       // 溝邊：黃黑警示斜紋和青色光條
       const stripe = new THREE.Mesh(
         new THREE.PlaneGeometry(0.22, depth),
         mat('#ffffff', { map: repeat(hazard, 1, depth / 0.22 / 1.4), roughness: 0.7, metalness: 0.2 }),
       );
       stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(s * (TRENCH.halfWidth + 0.11), 0.003, 0);
+      stripe.position.set(tx + s * (TRENCH.halfWidth + 0.11), 0.003, 0);
       stripe.receiveShadow = true;
       world.add(stripe);
-      world.add(box(0.05, 0.06, depth, mat('#3bd6e0', { emissive: '#1fb7c4', emissiveIntensity: 1.6 }), s * (TRENCH.halfWidth - 0.02), -0.12, 0));
+      world.add(box(0.05, 0.06, depth, mat('#3bd6e0', { emissive: '#1fb7c4', emissiveIntensity: 1.6 }), tx + s * (TRENCH.halfWidth - 0.02), -0.12, 0));
       // 溝壁：深色鋼板、支撐肋、銅管
-      const wallX = s * (TRENCH.halfWidth - 0.01);
+      const wallX = tx + s * (TRENCH.halfWidth - 0.01);
       for (let i = 0; i < 7; i++) {
         world.add(box(0.06, TRENCH.depth - 0.15, 0.08, darkSteel, wallX - s * 0.03, -0.45, -2.8 + i * 0.93));
       }
@@ -362,9 +375,9 @@ export function buildRoom(scene, opts) {
       world.add(cylinderAlongZ(0.035, depth, steel, wallX - s * 0.08, -0.36, 0));
     }
     // 溝底與導引燈
-    world.add(box(TRENCH.halfWidth * 2, 0.1, depth, darkSteel, 0, -TRENCH.depth - 0.05, 0));
+    world.add(box(TRENCH.halfWidth * 2, 0.1, depth, darkSteel, tx, -TRENCH.depth - 0.05, 0));
     for (let i = 0; i < 6; i++) {
-      world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b9fb0', emissiveIntensity: 1.3 }), 0, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
+      world.add(box(0.08, 0.02, 0.6, mat('#2b7f90', { emissive: '#2b9fb0', emissiveIntensity: 1.3 }), tx, -TRENCH.depth + 0.01, -2.6 + i * 1.04));
     }
   }
 

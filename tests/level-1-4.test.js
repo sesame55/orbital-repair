@@ -200,3 +200,31 @@ it('起點在維修區外（開場說明和標籤看得到），每個定點都�
   assert.equal(zoneAt(START), null);
   for (const spot of SPOTS) assert.ok(zoneAt(spot), spot.id);
 });
+
+it('站體：1-4 的升降平台開口和 1-3 的平台對得上，升上來的甲板走得到起點', async () => {
+  const L13 = await import('../src/levels/1-3/layout.js');
+  const L14 = await import('../src/levels/1-4/layout.js');
+  assert.equal(L14.LIFT.x, L13.LIFT.x);
+  assert.equal(L14.LIFT.z, L13.LIFT.z);
+  assert.deepEqual(L14.LIFT.deck, L13.LIFT.deck);
+  assert.equal(L14.LIFT.deckTop, L13.LIFT.deckTop);
+  assert.equal(L14.LIFT.rise, L13.LIFT.rise);
+  assert.equal(L13.LIFT.rise, 4, '平台要升一整層（4 m）');
+  // 1-3 完成時站的位置，在 1-4 也是甲板上、站得住
+  assert.ok(L14.onDeck(L13.EXIT));
+  assert.ok(L14.walkable(L13.EXIT.x, L13.EXIT.z, false));
+  // 開口不壓到維修溝、切換箱
+  const h = L14.FLOOR_HOLE;
+  assert.ok(h.x0 > L14.TRENCH.x + L14.TRENCH.halfWidth + 0.14);
+  assert.ok(h.x0 > L14.SWITCHBOX.x + L14.SWITCHBOX.halfW);
+  assert.ok(h.x0 <= L14.LIFT.x + L14.LIFT.deck.x0 && h.x1 >= L14.LIFT.x + L14.LIFT.deck.x1);
+});
+
+it('站體：1-4 的左側門（閘門）z 和站體程式算的一樣', async () => {
+  const { pickDoorZ, DOOR } = await import('../src/station.js');
+  const L21 = await import('../src/levels/2-1/layout.js');
+  const L14 = await import('../src/levels/1-4/layout.js');
+  const z = pickDoorZ((zz) => L21.walkable(DOOR.inside, zz), (zz) => L14.walkable(-DOOR.inside, zz, false));
+  assert.equal(z, L14.SIDE_DOOR.z);
+  assert.ok(Math.abs(L14.EXIT.z - z) < 0.01);
+});

@@ -202,7 +202,7 @@ const RULES = '切換箱一次只能送電到一邊。閘門全開後會卡住�
 export function repairHint(state) {
   if (state.done) return '';
   const cells = chargeCells(state);
-  if (state.latched && bridgePassable(state)) return '閘門開著、平台也升好了。走過平台，到閘門前按 E 出去。';
+  if (state.latched && bridgePassable(state)) return '閘門開著、平台也升好了。走過平台，到左邊的側門（閘門）前按 E 出去。';
   if (state.hand) {
     if (cells < cellsNeeded(state)) return `手上拿著電池（電量 ${cells}／${FULL}），不夠用了。放到充電推車的充電格，充飽再裝回切換箱。`;
     return `手上拿著電池（電量 ${cells}／${FULL}）。裝進切換箱的電池槽。`;
@@ -231,10 +231,10 @@ export function repairHint(state) {
 }
 
 export function objective(state, { nearMachine, nearExit }) {
-  if (state.done) return { title: '通過閘門', hint: '列車正在進站。' };
+  if (state.done) return { title: '通過閘門', hint: '往貨運層 2-1 去。' };
   if (state.latched && bridgePassable(state)) {
-    return nearExit ? { title: '按 E 穿過閘門', hint: '' } : { title: '走到閘門', hint: '平台升好、閘門開著，可以過去了。' };
+    return nearExit ? { title: '按 E 穿過側門', hint: '' } : { title: '走到左邊的側門', hint: '平台升好、閘門開著，可以過去了。' };
   }
   if (nearMachine || state.touched) return { title: '讓閘門和平台都到位', hint: repairHint(state) };
-  return { title: '查看停電的閘門和平台', hint: '委託單：主電源停了。切換箱在左邊牆前，電池放在充電推車上。' };
+  return { title: '查看停電的閘門和平台', hint: '委託單：主電源停了。切換箱在後牆中間，電池放在右前方的充電推車上；閘門是左邊往 2-1 的側門。' };
 }

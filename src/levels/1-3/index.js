@@ -58,6 +58,10 @@ export default {
       get finished() {
         return doneT > 4.5;
       },
+      /** 完成演出時平台上升的進度 0–1（還沒開始是 null）：站體程式跟著淡入上一層的 1-4。 */
+      get rising() {
+        return doneT >= 0 ? state.lift : null;
+      },
 
       reset() {
         level?.dispose();

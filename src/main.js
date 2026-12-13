@@ -8,7 +8,7 @@ import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone } from './station.js';
 import { createStationMap } from './stationMap.js';
-import { createStationScene } from './stationScene.js';
+import { createStationScene, liftRise } from './stationScene.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -540,12 +540,35 @@ async function updateTransit() {
   if (transit.stage === 'in') transit = null;
 }
 
+/**
+ * 換層：升降平台已經載著機器人到上一層的高度（1-3 完成演出）。換成上一層那一關當原點，
+ * 機器人留在平台上的同一個位置，鏡頭往下平移一層，再從平台走到起點。
+ */
+async function liftThrough(index, rise) {
+  $('done').hidden = true;
+  keys.clear();
+  action = null;
+  transit = { stage: 'swap' };
+  const { x, z, heading } = robot;
+  await loadLevel(index, { arrive: { lift: { x, z, heading, rise } } });
+  const path = findPath(robot, ctl.start, ctl.walkable, () => true) ?? [];
+  robot.goal = path.shift() ?? null;
+  robot.path = path;
+  transit = { stage: 'in' };
+}
+
 /** 過關後按「下一關」：站點圖上沿路線走到下一間，再載入。 */
 async function travelTo(index) {
   if (loading || transit || !LEVELS[index]) return;
   // 同一層隔壁、有側門：直接走過去
   const door = station.doorTo(LEVELS[levelIndex].id, LEVELS[index].id);
   if (door && walkThrough(index, door)) return;
+  // 搭升降平台上到上一層：平台已經升到頂就直接換層
+  const rise = liftRise(LEVELS[levelIndex].id, LEVELS[index].id);
+  if (rise && ctl.rising >= 1) {
+    liftThrough(index, rise);
+    return;
+  }
   $('done').hidden = true;
   keys.clear();
   await Promise.all([stationMap.travel(LEVELS[levelIndex].id, LEVELS[index].id, progress), loadModels(LEVELS[index])]);
@@ -601,7 +624,13 @@ async function loadLevel(index, { arrive = null } = {}) {
   history.replaceState(null, '', url);
   if (!arrive) Object.assign(view, VIEW_START);
   reset();
-  if (arrive) {
+  if (arrive?.lift) {
+    // 換層：新房間在原點，機器人站在升上來的平台同一個位置；鏡頭往下平移一層
+    const { x, z, heading, rise } = arrive.lift;
+    Object.assign(robot, { x, z, heading });
+    camPos.y -= rise;
+    camTarget.y -= rise;
+  } else if (arrive) {
     // 新房間在原點：機器人在進來的那扇門口，鏡頭往回平移一間（之後再平滑跟上）
     Object.assign(robot, { x: -arrive.side * station.DOOR.x, z: arrive.z, heading: (arrive.side * Math.PI) / 2 });
     camPos.x -= arrive.side * station.DOOR.x * 2;
@@ -692,8 +721,8 @@ function updateCamera(dt) {
   const dest = robot.goal && !transit ? robot.path.at(-1) ?? robot.goal : robot;
   const focus = ctl.focus(dest);
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
-  // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著往上看
-  wantTarget.set(robot.x * 0.3, (ctl.robotY?.(robot) ?? 0) * 0.6, -0.4 + robot.z * 0.15);
+  // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著整層往上（換層後往下平移同樣的高度，畫面不跳）
+  wantTarget.set(robot.x * 0.3, ctl.robotY?.(robot) ?? 0, -0.4 + robot.z * 0.15);
   if (focus) workTarget.set(focus.x, focus.y ?? 0.4, focus.z);
   workZoom += ((focus?.zoom ?? 0.45) - workZoom) * (1 - Math.exp(-dt * 2.5));
   wantTarget.lerp(workTarget, workBlend);
@@ -871,7 +900,15 @@ function frame(now) {
     moveRobot(dt);
     updateAction(dt);
     updateTransit();
-    station.update(dt, now / 1000, robot, !!transit);
+    station.update(dt, now / 1000, robot, !!transit, ctl);
+    // 換層：平台載著機器人上升時，上一層那一關跟著淡入
+    if (ctl.rising != null && LEVELS[levelIndex + 1]) {
+      const next = LEVELS[levelIndex + 1].id;
+      if (liftRise(LEVELS[levelIndex].id, next)) {
+        station.showAbove(next);
+        station.fadeAbove(THREE.MathUtils.smoothstep(ctl.rising, 0.15, 0.75));
+      }
+    }
     ctl.robot.position.set(robot.x, ctl.robotY?.(robot) ?? 0, robot.z);
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();

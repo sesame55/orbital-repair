@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { setRoomContext, buildRoom } from './room.js';
 import { box, mat, setLight } from './models.js';
 import {
-  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, roomById, moduleOf, worldOffset, sideRooms, doorBetween, pickDoorZ,
+  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, roomById, moduleOf, worldOffset, sideRooms, doorBetween, pickDoorZ,
 } from './station.js';
 
 // 各關的配置（只用 walkable 決定側門開在哪）
@@ -43,8 +43,18 @@ const SHELL_DEPTH = 3.1; // 牆從 z −3.1 到 +3.1
 const SHELL_DOOR = { at: 0.9, span: 1.05, slide: 0.8 }; // 模型裡門洞中心、門洞加門框的半寬、門板滑開距離
 const Z_UP = new THREE.Vector3(0, 0, 1);
 const Z_DOWN = new THREE.Vector3(0, 0, -1);
-// 站體端殼包住上下兩層；同時只看得到一層，所以裁到這一層：地板下的殼邊到樓板頂（目前這層在 y = 0）
-const DECK_CLIP = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.75), new THREE.Plane(new THREE.Vector3(0, -1, 0), 3.95)];
+// 站體端殼包住上下兩層，每間只畫自己這一層：地板下的殼邊到樓板頂（y0 是這間地板在場景裡的高度）。
+// 換層時上一層的房間從樓板頂開始畫，不和下一層那段重疊。
+const deckClip = (y0, above = false) => [
+  new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y0 - (above ? 0.05 : 0.75))),
+  new THREE.Plane(new THREE.Vector3(0, -1, 0), y0 + 3.95),
+];
+/** 從 a 搭升降平台到 b，b 在上面幾公尺（不是升降平台回傳 0）。 */
+export function liftRise(a, b) {
+  if (!LINKS.some((l) => l.kind === 'lift' && l.from === a && l.to === b)) return 0;
+  const ya = worldOffset(a)?.y ?? 0, yb = worldOffset(b)?.y ?? 0;
+  return yb - ya;
+}
 
 /**
  * 只畫 z0 到 z1 那一段（裁切平面在世界座標；房間只會沿 X、Y 平移，所以 Z 的平面不用跟著動）。
@@ -119,6 +129,7 @@ function contextFor(id, { backdrop = false, sharedSide = null } = {}) {
 
 export function createStationScene(scene, { levels, assets, loadModels, progress }) {
   let live = []; // 鄰房佈景 { id, holder, ctl? , decor? }
+  let above = null; // 換層時上一層的房間 { id, holder, ctl, mats, t }
   let token = 0;
   let activeId = null;
 
@@ -131,7 +142,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
    * 把一間房的低側牆換成外殼模型：兩側側牆（有門的照 doorZ 開門洞）、站體端點的圓角外殼、正面殼邊。
    * parent 是房間所在的群組（鄰房是 holder，目前這間是 activeShell），座標都是房間本地。
    */
-  function dress(id, ctx, parent, near) {
+  function dress(id, ctx, parent, near, y0 = 0, above = false) {
     const root = assets[SHELL]?.source === 'glb' ? assets[SHELL].root : null;
     const r = roomById(id);
     if (!root || !ctx?.sideWalls || !r) return;
@@ -147,7 +158,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
         const w = shellWall(root, dz);
         w.group.position.x = s * (ROOM_PITCH / 2);
         parent.add(w.group);
-        if (w.door) doors.push({ ...w.door, x: s * (ROOM_PITCH / 2), z: dz, ids: [id, n], near });
+        if (w.door) doors.push({ ...w.door, side: s, x: s * (ROOM_PITCH / 2), z: dz, ids: [id, n], near });
       } else if (r.col === (s < 0 ? m.cols[0] : m.cols[1])) {
         // 站體一端：模型是左端，右端鏡像；包住上下兩層，原點在下層地板
         const end = root.getObjectByName('hull-end').clone(true);
@@ -156,7 +167,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
         end.traverse((o) => {
           if (!o.isMesh) return;
           o.material = o.material.clone();
-          o.material.clippingPlanes = DECK_CLIP;
+          o.material.clippingPlanes = deckClip(y0, above);
           o.material.clipShadows = true;
         });
         parent.add(end);
@@ -228,6 +239,70 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       activeShell = null;
       activeCtx = null;
       doors = [];
+      if (above) disposeRoom(above);
+      above = null;
+    },
+
+    /**
+     * 換層：目前這間的升降平台載著機器人往上時，把上一層的那間蓋出來（先全透明，跟著平台上升淡入）。
+     * 那間自己的平台藏起來（樓下的平台正載著機器人上去，到頂時剛好補上那個位置）。
+     */
+    async showAbove(id) {
+      if (above && above.id === id) return;
+      const my = token;
+      const def = defOf(id);
+      if (!def) return;
+      above = { id, holder: null, ctl: null, mats: [], t: 0 };
+      await loadModels([...def.models, SHELL]);
+      if (my !== token || above?.id !== id) return;
+      const holder = new THREE.Group();
+      const ctx = contextFor(id, { backdrop: true });
+      setRoomContext(ctx);
+      let ctl = null;
+      try {
+        ctl = def.create(holder, assets);
+        ctl.reset();
+        ctl.robot.visible = false;
+        if (ctl.liftCarriage) ctl.liftCarriage.visible = false;
+        const st = ctl.start;
+        ctl.update(0, { time: 0, pose: { x: st.x, z: st.z, heading: st.heading }, action: null, current: null, reach: 0, press: 0 });
+      } catch (err) {
+        console.warn(`[站體] 上一層 ${id} 蓋不起來`, err);
+      }
+      setRoomContext(null);
+      const dy = worldOffset(id).y - worldOffset(activeId).y;
+      dress(id, ctx, holder, false, dy, true);
+      placeAt(holder, id);
+      // 淡入：材質各複製一份（模型的材質和目前這間共用），記下原本的透明度
+      const mats = [];
+      holder.traverse((o) => {
+        if (!o.isMesh) return;
+        const own = (m) => {
+          const c = m.clone();
+          mats.push({ m: c, opacity: c.opacity, transparent: c.transparent });
+          return c;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+      });
+      scene.add(holder);
+      Object.assign(above, { holder, ctl, mats });
+      this.fadeAbove(above.t);
+    },
+
+    /** 上一層的淡入程度 0–1。 */
+    fadeAbove(t) {
+      if (!above) return;
+      above.t = t;
+      if (!above.holder) return;
+      above.holder.visible = t > 0.01;
+      for (const { m, opacity, transparent } of above.mats) {
+        const solid = t >= 0.999;
+        if (m.transparent !== (solid ? transparent : true)) {
+          m.transparent = solid ? transparent : true;
+          m.needsUpdate = true;
+        }
+        m.opacity = solid ? opacity : opacity * t;
+      }
     },
 
     /** 把左右相鄰的房間蓋成佈景（模型邊載邊蓋，不擋住遊戲）。 */
@@ -286,9 +361,19 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
      * 每一格：背景房間的小動畫（發電機轉子、燈）、側門。
      * 側門兩邊有一間修好就解鎖（燈青色），機器人走近時打開；鎖著是琥珀色、關著。
      */
-    update(dt, time, robot, passing = false) {
+    update(dt, time, robot, passing = false, ctl = null) {
       const done = progress();
       for (const d of doors) {
+        // 關卡自己管的門（1-4 的左側門就是那一關的閘門）
+        const own = d.near ? ctl?.doorState?.(d.side) : null;
+        if (own) {
+          d.open = own.open;
+          if (d.a.node) d.a.node.position.z = d.a.z0 - SHELL_DOOR.slide * own.open;
+          if (d.b.node) d.b.node.position.z = d.b.z0 + SHELL_DOOR.slide * own.open;
+          const pulse = own.pulse ? 0.45 + 0.35 * Math.sin(time * 6) : 1;
+          if (d.lamp) setLight(d.lamp, own.lit === 'cyan' ? CYAN : AMBER, pulse);
+          continue;
+        }
         const unlocked = d.ids.some((i) => done.includes(i));
         const close = d.near && robot && Math.abs(robot.x - d.x) < 2.2 && Math.abs(robot.z - d.z) < 1.6;
         const want = unlocked && (close || (passing && d.near)) ? 1 : 0;

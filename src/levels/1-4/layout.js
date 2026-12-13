@@ -1,38 +1,49 @@
 // 關卡 1-4 的空間配置（公尺，three.js 座標：+Y 朝上，+Z 朝鏡頭）。
-// 和 1-1 一樣中間有維修溝和磁浮平台；右邊是切換箱和充電推車，對岸（左邊）後牆是閘門（沿用 008）。
-// 站體裡 1-4 的下一間 2-1 在左邊（上層往左走），所以閘門在左、靠往 2-1 的側門；右邊是從 1-3 上來的那一側。
+//
+// 站體裡 1-4 在上層最右邊（欄 4），正下方是 1-3：1-3 的升降平台從右後方的地板開口冒上來，機器人搭它上樓。
+// 下一間 2-1 在左邊。所以由左到右是：通往 2-1 的左側門（就是這一關的「閘門」）、維修溝和磁浮平台、
+// 後牆中間的切換箱、右後方的升降平台開口；充電推車在右前方。
+// 切換箱送電打開的「閘門」是左側牆上的側門（站體外殼 023 的門板），全開後卡住，走過平台、穿過側門到 2-1。
 import { HOLD } from '../../robot.js';
 
 export const ROOM = { minX: -5.3, maxX: 5.3, minZ: -2.42, maxZ: 2.62, halfWidth: 5.9, backZ: -3.1, wallZ: -2.95, edgeZ: 3.1 };
-export const TRENCH = { halfWidth: 1.22, depth: 0.75 };
+// 維修溝沿 Z 貫穿整間，中心在 x −2.2（右邊要留給切換箱和平台開口）
+export const TRENCH = { x: -2.2, halfWidth: 1.22, depth: 0.75 };
 export const PLATFORM = { halfDepth: 0.75, lowY: -0.55, travel: 0.55 };
 
 // 切換箱（規格 013）：靠後牆，正面左邊電池槽、右邊切換開關
-export const SWITCHBOX = { x: 3.3, z: -2.45, halfW: 0.8, halfD: 0.35 };
+export const SWITCHBOX = { x: 0.15, z: -2.45, halfW: 0.8, halfD: 0.35 };
+// 1-3 的升降平台（規格 011）：模型放在下層 1-3 的 (x, LIFT.z)，上升 4 m 後甲板和這裡的地板齊平。
+// 要和 1-3 的 LIFT 一致（tests/level-1-4.test.js 會檢查）。
+export const LIFT = { x: 3.5, z: -2.05, deck: { x0: -2.3, x1: 2.3, z0: 0.05, z1: 1.95 }, deckTop: 0.028, rise: 4 };
+/** 地板開口：平台（含後面的軸承座）上下穿過的地方。 */
+export const FLOOR_HOLE = { x0: LIFT.x + LIFT.deck.x0 - 0.1, x1: ROOM.halfWidth, z0: ROOM.wallZ, z1: LIFT.z + LIFT.deck.z1 + 0.1 };
 // 充電推車（沿用 004）：左格是充電格
-export const CHARGE_CART = { x: 4.85, z: 0.55, halfX: 0.55, halfZ: 0.33 };
-// 閘門（沿用 008）：後牆開口；馬達箱在閘門右邊（模型裡固定在右邊 2.15，所以閘門放 x −4.0，馬達才不會壓到維修溝）
-export const GATE = { x: -4.0, z: -2.95, holeW: 2.7, holeH: 2.6 };
-export const MOTOR = { x: GATE.x + 2.15, z: -2.7, half: 0.3 };
-export const START = { x: 3.0, z: 1.4 };
-/** 閘門全開後走到這裡按 E 出去。 */
-export const EXIT = { x: GATE.x, z: -2.25 };
+export const CHARGE_CART = { x: 4.6, z: 0.75, halfX: 0.55, halfZ: 0.33 };
+// 通往 2-1 的左側門：z 由站體程式依兩邊房間的可走範圍決定（stationScene 的 doorZ），這裡寫死同一個值，
+// tests/level-1-4.test.js 會比對兩者
+export const SIDE_DOOR = { x: -ROOM.halfWidth - 0.1, z: 1.35 };
+export const START = { x: 2.3, z: 1.4 };
+/** 側門全開後走到這裡按 E 出去。 */
+export const EXIT = { x: -4.7, z: SIDE_DOOR.z };
 
-export const WINDOW = [-1.3, 2.3];
-// 地上的導引虛線：開場指向切換箱；閘門和平台都到位後指向閘門
+export const WINDOW = [-5.0, -1.4];
+// 地上的導引虛線：開場指向切換箱；閘門和平台都到位後指向側門
 export const GUIDE_BOX = [[START.x, START.z - 0.4], [SWITCHBOX.x, SWITCHBOX.z + 1.3]];
-export const GUIDE_EXIT = [[2.4, 0], [-2.0, 0], [GATE.x, -0.6], [EXIT.x, EXIT.z + 0.4]];
+export const GUIDE_EXIT = [[SWITCHBOX.x, -0.2], [TRENCH.x, 0], [TRENCH.x - 1.6, 0.4], [EXIT.x + 0.4, EXIT.z]];
 
 // 護欄：維修溝兩側（平台通道 |z| < RAIL_GAP 留空）與月台前緣
 const RAIL_X = TRENCH.halfWidth + 0.14, RAIL_GAP = 1.0, FRONT_Z = 3.05;
-export const RAILS = [-1, 1].flatMap((s) => [
-  { x0: s * RAIL_X, z0: -3.0, x1: s * RAIL_X, z1: -RAIL_GAP },
-  { x0: s * RAIL_X, z0: RAIL_GAP, x1: s * RAIL_X, z1: FRONT_Z },
-  { x0: s * RAIL_X, z0: FRONT_Z, x1: s * (ROOM.halfWidth - 0.05), z1: FRONT_Z },
-]);
+export const RAILS = [
+  ...[-1, 1].flatMap((s) => [
+    { x0: TRENCH.x + s * RAIL_X, z0: -3.0, x1: TRENCH.x + s * RAIL_X, z1: -RAIL_GAP },
+    { x0: TRENCH.x + s * RAIL_X, z0: RAIL_GAP, x1: TRENCH.x + s * RAIL_X, z1: FRONT_Z },
+  ]),
+  { x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: TRENCH.x - RAIL_X, z1: FRONT_Z },
+  { x0: TRENCH.x + RAIL_X, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z },
+];
 export const PROPS = [
-  { x: -5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: 5.25, z: -2.15, halfX: 0.32, halfZ: 0.3, h: 0.5 },
+  { x: -5.25, z: -2.15, halfX: 0.32, halfZ: 0.3, h: 0.5 },
 ];
 
 /** 定點：機器人站在 (x, z)、面向 (faceX, faceZ) 時可以按 E。電池槽的站位和 1-2 配電櫃的槽同一套距離。 */
@@ -61,10 +72,17 @@ export const ZONES = [
 ];
 export const zoneAt = (pos) => ZONES.find((zn) => Math.hypot(pos.x - zn.x, pos.z - zn.z) < zn.radius) ?? null;
 
+/** 機器人在不在平台甲板上（站上去要墊高到甲板面）。 */
+export function onDeck(pos) {
+  const d = LIFT.deck;
+  return pos.x > LIFT.x + d.x0 && pos.x < LIFT.x + d.x1 && pos.z > LIFT.z + d.z0 && pos.z < LIFT.z + d.z1;
+}
+
 const ROBOT_R = 0.38;
 const OBSTACLES = [
   { x: SWITCHBOX.x, z: SWITCHBOX.z, halfX: SWITCHBOX.halfW, halfZ: SWITCHBOX.halfD },
-  { x: MOTOR.x, z: MOTOR.z, halfX: MOTOR.half + 0.1, halfZ: MOTOR.half },
+  // 平台後面四座軸承座和頂梁（1-3 的導軌穿上來）
+  { x: LIFT.x, z: LIFT.z - 0.2, halfX: 2.0, halfZ: 0.2 },
   CHARGE_CART,
   ...PROPS,
 ];
@@ -74,11 +92,10 @@ const railBoxes = RAILS.map((r) => ({
   halfX: Math.abs(r.x1 - r.x0) / 2 + RAIL_HALF, halfZ: Math.abs(r.z1 - r.z0) / 2 + RAIL_HALF,
 }));
 
-/** 機器人中心點能不能站在 (x, z)。passable：平台升好；gateOpen：閘門全開，可以走進閘門口。 */
-export function walkable(x, z, passable, gateOpen) {
-  const inGate = gateOpen && Math.abs(x - GATE.x) < GATE.holeW / 2 - ROBOT_R && z < ROOM.minZ && z > GATE.z - 0.6;
-  if (!inGate && (x < ROOM.minX || x > ROOM.maxX || z < ROOM.minZ || z > ROOM.maxZ)) return false;
-  if (Math.abs(x) < TRENCH.halfWidth + ROBOT_R) {
+/** 機器人中心點能不能站在 (x, z)。passable：平台升好，可以過溝。 */
+export function walkable(x, z, passable) {
+  if (x < ROOM.minX || x > ROOM.maxX || z < ROOM.minZ || z > ROOM.maxZ) return false;
+  if (Math.abs(x - TRENCH.x) < TRENCH.halfWidth + ROBOT_R) {
     if (!passable || Math.abs(z) > PLATFORM.halfDepth - ROBOT_R) return false;
   }
   for (const o of OBSTACLES) {
