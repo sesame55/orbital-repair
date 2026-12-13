@@ -167,6 +167,11 @@ export function doorBetween(a, b) {
   return LINKS.find((l) => l.kind === 'door' && ((l.from === a && l.to === b) || (l.from === b && l.to === a))) ?? null;
 }
 
+/** 兩間相鄰房間之間是不是外壁步道（沒有門，直接走過去）。 */
+export function walkBetween(a, b) {
+  return LINKS.find((l) => l.kind === 'walk' && ((l.from === a && l.to === b) || (l.from === b && l.to === a))) ?? null;
+}
+
 export const DOOR = { width: 1.3, x: 6.0, inside: 5.1 }; // 側門寬、側牆中心 x、門內側站的位置 |x|
 export const HATCH_RADIUS = 0.65; // 爬梯艙口半徑（023：直徑 1.3）
 

@@ -36,7 +36,8 @@ export const MODEL_NODES = {
   'wall-harness': ['harness-source', 'harness-cable', 'junction-box', 'box-lid', 'box-lamp', 'connector-a', 'connector-b', 'lamp-panel', 'panel-switch', 'panel-lamp', 'wall-lamp', 'wall-lamp-light'],
   'rotor-sync': ['rotor-frame', 'rotor-w', 'rotor-e', 'chalk-w', 'chalk-e', 'clutch-w', 'clutch-e', 'wheel-w', 'wheel-e', 'sleeve-w', 'sleeve-e', 'phase-meter', 'meter-needle', 'meter-lamp', 'sync-console', 'trial-button', 'trial-lamp', 'couple-lever', 'lever-arm', 'lever-lamp'],
   'clutch-pack': ['clutch-housing', 'pack-shaft', 'pack-lamp', 'layer-1', 'layer-2', 'layer-3', 'layer-4', 'layer-5', 'parts-rack', 'rack-hook-1', 'rack-hook-2', 'rack-hook-3', 'rack-hook-4', 'rack-hook-5', 'rack-hook-6', 'rack-hook-7', 'rack-hook-8', 'scrap-bin', 'bin-drop', 'clutch-cover', 'pressure-plate', 'friction-disc', 'steel-plate'],
-  'station-shell': ['side-wall', 'side-wall-door', 'door-a', 'door-b', 'door-lamp', 'hull-end', 'hull-edge'],
+  'station-shell': ['side-wall', 'side-wall-door', 'door-a', 'door-b', 'door-lamp', 'hull-end', 'hull-edge', 'hull-edge-roof'],
+  'outer-deck': ['airlock-hut', 'hut-lamp', 'deck-rail', 'deck-lamp-post', 'post-lamp', 'deck-mast'],
   'station-backdrops': ['generator', 'generator-rotor', 'generator-lamp', 'charge-pad', 'pad-lamp', 'charger-kiosk', 'charger-screen', 'service-door', 'service-door-lamp', 'battery-cabinet', 'cabinet-lamp'],
 };
 
@@ -68,6 +69,7 @@ const PLACEHOLDERS = {
   'clutch-pack': clutchPackPlaceholder,
   'station-backdrops': stationBackdropsPlaceholder,
   'station-shell': () => new THREE.Group(), // 沒有外殼模型時，房間保留程式畫的低側牆
+  'outer-deck': () => new THREE.Group(), // 沒有外壁甲板模型時，外壁房間保留原本的後牆
 };
 
 const loader = new GLTFLoader();

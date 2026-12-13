@@ -3,7 +3,7 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, sideRooms, doorBetween, pickDoorZ, DOOR, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
+  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, sideRooms, doorBetween, walkBetween, pickDoorZ, DOOR, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
 } from '../src/station.js';
 
 // 從關卡清單的 import 讀出已經做好的關卡（不載入 three.js）
@@ -91,7 +91,7 @@ it('艙段：每一欄剛好屬於一個艙段；轉軌站從外壁甲板經艙�
   assert.equal(levelBefore('4-1'), '4-1');
 });
 
-it('連續場景：同層左右鄰房不跨艙段；每一扇側門都找得到兩邊都站得下的位置', async () => {
+it('連續場景：同層左右鄰房不跨艙段；每一扇側門、每一段外壁步道都找得到兩邊都站得下的位置', async () => {
   assert.deepEqual(sideRooms('1-2'), { '-1': '1-1', '1': '1-3' });
   assert.deepEqual(sideRooms('1-1'), { '-1': 'service', '1': '1-2' });
   assert.equal(sideRooms('1-3')['1'], null); // 主艙右端，旁邊的 4-3 在另一個艙段
@@ -99,7 +99,10 @@ it('連續場景：同層左右鄰房不跨艙段；每一扇側門都找得到�
   assert.ok(doorBetween('1-2', '1-1'));
   assert.equal(doorBetween('machine', 'service'), null);
   assert.equal(doorBetween('1-3', '1-4'), null); // 換層是升降平台，不是側門
-  for (const l of LINKS.filter((x) => x.kind === 'door')) {
+  // 外壁甲板沒有側門，3-1 到 3-4 沿步道直接走過去，跨過去的 z 也要兩邊都站得下
+  assert.ok(walkBetween('3-2', '3-1'));
+  assert.equal(walkBetween('2-4', '2-3'), null);
+  for (const l of LINKS.filter((x) => x.kind === 'door' || (x.kind === 'walk' && roomById(x.from).level && roomById(x.to).level))) {
     const a = roomById(l.from), b = roomById(l.to);
     assert.equal(a.deck, b.deck);
     const [left, right] = a.col < b.col ? [a, b] : [b, a];

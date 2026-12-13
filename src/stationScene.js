@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { setRoomContext, buildRoom } from './room.js';
 import { box, mat, setLight } from './models.js';
 import {
-  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, HATCH_RADIUS, roomById, moduleOf, worldOffset, sideRooms, doorBetween, pickDoorZ,
+  ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, HATCH_RADIUS, roomById, moduleOf, worldOffset, sideRooms, doorBetween, walkBetween, pickDoorZ,
 } from './station.js';
 
 // 各關的配置（只用 walkable 決定側門開在哪）
@@ -35,6 +35,39 @@ const DECOR = {
   },
 };
 export const DECOR_MODELS = ['station-backdrops'];
+
+// ---------- 外壁甲板（027） ----------
+// 外壁沒有側牆，房間之間沿甲板直接走過去。後牆換掉：3-1 是甲板護欄和燈柱，3-2 是氣密艙外殼（它的正面就是牆），
+// 3-3、3-4 的設備掛在後面，立一道設備牆（上面鏤空看得到星空）。正面地板下是艙頂的殼邊（023 hull-edge-roof）。
+const DECK_MODEL = 'outer-deck';
+const OUTSIDE_BACK = { '3-2': 'hut', '3-3': 'equip', '3-4': 'equip' }; // 其他外壁房間是護欄
+
+/** 設備牆（房間座標，正面 z −2.96）：下半部實心面板掛設備，2.1 到 2.35 鏤空，上面一道橫樑掛燈號。 */
+function buildEquipWall(src) {
+  const node = src?.getObjectByName('equipment-wall');
+  if (node) {
+    const c = node.clone(true);
+    c.position.set(0, 0, ROOM.wallZ);
+    c.rotation.set(0, 0, 0);
+    return c;
+  }
+  // 模型還沒交付：程式畫的（030 / 027 規格的 equipment-wall）
+  const g = new THREE.Group();
+  const paint = mat('#3b4e5a', { roughness: 0.6, metalness: 0.35 });
+  const graphite = mat('#232b35', { roughness: 0.55, metalness: 0.5 });
+  const orange = mat('#da4d16', { roughness: 0.5, metalness: 0.2 });
+  const w = ROOM.halfWidth * 2;
+  const face = ROOM.wallZ - 0.01; // 面板正面
+  g.add(box(w, 2.05, 0.1, paint, 0, 1.075, face - 0.05));
+  for (const y of [0.6, 1.4]) g.add(box(w, 0.06, 0.02, graphite, 0, y, face + 0.01));
+  g.add(box(w, 0.05, 0.02, orange, 0, 2.08, face + 0.01));
+  g.add(box(w, 0.4, 0.12, graphite, 0, 2.55, face - 0.06)); // 燈號橫樑
+  g.add(box(w, 0.06, 0.2, orange, 0, 2.95, face - 0.12)); // 頂蓋
+  for (let x = -ROOM.halfWidth + 0.08; x <= ROOM.halfWidth; x += (w - 0.16) / 6) {
+    g.add(box(0.14, 2.92, 0.14, graphite, x, 1.46, face - 0.17)); // 立柱在面板後面
+  }
+  return g;
+}
 
 // ---------- 站體外殼（023） ----------
 // 共用側牆、有門的側牆、站體兩端、正面殼邊。外殼模型載好前，房間用程式畫的低側牆。
@@ -289,7 +322,8 @@ function contextFor(id, { backdrop = false, sharedSide = null } = {}) {
   const up = ladderLinks(id, 'to')[0];
   const r = HATCH_RADIUS;
   const floorHole = up ? { x0: up.at.x - r, x1: up.at.x + r, z0: up.at.z - r, z1: up.at.z + r } : null;
-  return { backdrop, doors, skip, floorHole };
+  const outside = !!DECKS.find((d) => d.id === roomById(id)?.deck)?.outside;
+  return { backdrop, doors, skip, floorHole, outside };
 }
 
 export function createStationScene(scene, { levels, assets, loadModels, progress }) {
@@ -329,7 +363,10 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     const r = roomById(id);
     if (!root || !ctx?.sideWalls || !r) return;
     const deck = DECKS.find((d) => d.id === r.deck);
-    if (deck.outside) return; // 外壁甲板沒有側牆
+    if (deck.outside) {
+      dressOutside(id, ctx, parent, root);
+      return;
+    }
     const sides = sideRooms(id), m = moduleOf(r);
     for (const s of [-1, 1]) {
       const old = ctx.sideWalls[s];
@@ -359,6 +396,35 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     const edge = root.getObjectByName('hull-edge').clone(true);
     edge.position.set(0, -0.01, SHELL_DEPTH); // 頂面壓低 1 cm：和地板頂面（y 0）同高會互相閃爍
     parent.add(edge);
+  }
+
+  /** 外壁甲板：後牆換成護欄、氣密艙或設備牆；正面地板下放艙頂殼邊。 */
+  function dressOutside(id, ctx, parent, root) {
+    const src = assets[DECK_MODEL]?.source === 'glb' ? assets[DECK_MODEL].root : null;
+    const put = (from, name, x, y, z) => {
+      const n = from?.getObjectByName(name);
+      if (!n) return null;
+      const c = n.clone(true);
+      c.position.set(x, y, z);
+      c.rotation.set(0, 0, 0);
+      parent.add(c);
+      return c;
+    };
+    const kind = OUTSIDE_BACK[id] ?? 'rail';
+    let replaced = false;
+    if (kind === 'equip') {
+      parent.add(buildEquipWall(src));
+      replaced = true;
+    } else if (kind === 'hut') {
+      replaced = !!put(src, 'airlock-hut', 0, 0, ROOM.wallZ);
+    } else {
+      replaced = !!put(src, 'deck-rail', 0, 0, ROOM.wallZ);
+      if (replaced) put(src, 'deck-lamp-post', -ROOM.halfWidth + 0.15, 0, -2.7);
+    }
+    // 模型沒載好就留著原本的後牆
+    if (replaced && ctx.backWall) ctx.backWall.visible = false;
+    // 艙頂殼邊：模型裡在上層的 y 2.88 到 3.95，也就是外壁地板下 1.12 到 0.05
+    put(root, 'hull-edge-roof', 0, -DECK_HEIGHT, SHELL_DEPTH);
   }
 
   function dressActive() {
@@ -438,7 +504,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       const def = defOf(id);
       if (!def) return;
       above = { id, holder: null, ctl: null, mats: [], t: 0 };
-      await loadModels([...def.models, SHELL]);
+      await loadModels([...def.models, SHELL, DECK_MODEL]);
       if (my !== token || above?.id !== id) return;
       const holder = new THREE.Group();
       const ctx = contextFor(id, { backdrop: true });
@@ -502,8 +568,8 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       const my = ++token;
       activeId = id;
       // 外殼載過就馬上換上（過場時畫面不閃）；第一次要等它載好
-      if (!assets[SHELL]) {
-        await loadModels([SHELL]);
+      if (!assets[SHELL] || !assets[DECK_MODEL]) {
+        await loadModels([SHELL, DECK_MODEL]);
         if (my !== token) return;
       }
       dressActive();
@@ -542,11 +608,14 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
       }
     },
 
-    /** 從 fromId 走側門到 toId：{ side: 往哪一側（-1 左、1 右）, z: 門的 z }；不是同層相鄰、沒有側門回傳 null。 */
+    /**
+     * 從 fromId 走到隔壁的 toId：{ side: 往哪一側（-1 左、1 右）, z: 從哪個 z 跨過去 }。
+     * 有側門走側門，外壁甲板沿步道直接走過去（z 一樣取兩邊都站得下的地方）；不是同層相鄰回傳 null。
+     */
     doorTo(fromId, toId) {
       const sides = sideRooms(fromId);
       const side = sides['1'] === toId ? 1 : sides['-1'] === toId ? -1 : 0;
-      if (!side || !doorBetween(fromId, toId)) return null;
+      if (!side || !(doorBetween(fromId, toId) || walkBetween(fromId, toId))) return null;
       return { side, z: side > 0 ? doorZ(fromId, toId) : doorZ(toId, fromId) };
     },
 

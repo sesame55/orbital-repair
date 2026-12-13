@@ -386,11 +386,15 @@ export function buildRoom(scene, opts) {
   for (const [x, z] of opts.grates ?? []) world.add(grate(x, z, darkSteel));
 
   // ---- 後牆：舷窗範圍只有上下兩段牆，開口範圍只有上方的牆，其他是整面牆 ----
+  // 後牆、舷窗、牆上的管線和燈、天花樑放在 ctx.backWall 群組（外壁甲板由站體換成護欄、氣密艙、設備牆）
+  const back = new THREE.Group();
+  world.add(back);
+  ctx.backWall = back;
   const z = room.backZ;
   const H = 2.88;
   const wallBox = (x0, x1, y0, y1, dz = 0) => {
     if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
-    world.add(box(x1 - x0, y1 - y0, 0.3, wallMat(x1 - x0, y1 - y0), (x0 + x1) / 2, (y0 + y1) / 2, z + dz));
+    back.add(box(x1 - x0, y1 - y0, 0.3, wallMat(x1 - x0, y1 - y0), (x0 + x1) / 2, (y0 + y1) / 2, z + dz));
   };
   const holeL = hole ? hole.x - hole.w / 2 : Infinity, holeR = hole ? hole.x + hole.w / 2 : Infinity;
   const spans = [[winL, winR, 'window'], ...(hole ? [[holeL, holeR, 'hole']] : [])].sort((a, b) => a[0] - b[0]);
@@ -416,22 +420,22 @@ export function buildRoom(scene, opts) {
     return Array.from({ length: n + 1 }, (_, i) => winL + 0.14 + ((winR - winL - 0.21) * i) / n);
   })();
   for (const x of mullions) {
-    world.add(box(0.28, 1.5, 0.34, darkSteel, x, 1.61, z));
-    for (const y of [1.0, 2.22]) world.add(box(0.36, 0.1, 0.38, steel, x, y, z + 0.02));
+    back.add(box(0.28, 1.5, 0.34, darkSteel, x, 1.61, z));
+    for (const y of [1.0, 2.22]) back.add(box(0.36, 0.1, 0.38, steel, x, y, z + 0.02));
   }
-  world.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 0.92, z + 0.02));
-  world.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 2.3, z + 0.02));
+  back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 0.92, z + 0.02));
+  back.add(box(winR - winL, 0.1, 0.4, steel, (winL + winR) / 2, 2.3, z + 0.02));
   // 牆腳警示斜紋（開口處不貼）
   for (const [x0, x1] of kickSpans) {
     const kick = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 0.22), mat('#ffffff', { map: repeat(hazard, (x1 - x0) / 0.6, 1), roughness: 0.7 }));
     kick.position.set((x0 + x1) / 2, 0.13, z + 0.152);
-    world.add(kick);
+    back.add(kick);
   }
 
   // 側牆（低矮，讓鏡頭看得進來），上緣金黃扶手；連續場景時有側門的那一側留門口、加門框
   ctx.sideWalls = {};
   for (const s of [-1, 1]) {
-    if (ctx.skip?.[s]) continue;
+    if (ctx.skip?.[s] || ctx.outside) continue; // 外壁甲板沒有側牆
     const side = (ctx.sideWalls[s] = new THREE.Group());
     world.add(side);
     const x = s * (room.halfWidth + 0.1);
@@ -447,16 +451,16 @@ export function buildRoom(scene, opts) {
 
   // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地
   const pipeY = 2.6, pipeZ = z + 0.28;
-  world.add(cylinderAlongX(0.075, winR - winL - 0.4, copper, (winL + winR) / 2 - 0.1, pipeY, pipeZ));
-  world.add(cylinderAlongX(0.05, winR - winL - 0.4, steel, (winL + winR) / 2 - 0.1, pipeY + 0.2, pipeZ - 0.02));
+  back.add(cylinderAlongX(0.075, winR - winL - 0.4, copper, (winL + winR) / 2 - 0.1, pipeY, pipeZ));
+  back.add(cylinderAlongX(0.05, winR - winL - 0.4, steel, (winL + winR) / 2 - 0.1, pipeY + 0.2, pipeZ - 0.02));
   for (const x of [winL + 0.35, winR - 0.55]) {
-    world.add(cylinderY(0.075, pipeY, copper, x, pipeY / 2, pipeZ));
-    world.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), copper).translateX(x).translateY(pipeY).translateZ(pipeZ));
-    world.add(box(0.26, 0.12, 0.2, darkSteel, x, 0.06, pipeZ));
+    back.add(cylinderY(0.075, pipeY, copper, x, pipeY / 2, pipeZ));
+    back.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), copper).translateX(x).translateY(pipeY).translateZ(pipeZ));
+    back.add(box(0.26, 0.12, 0.2, darkSteel, x, 0.06, pipeZ));
   }
-  for (let x = winL + 1.0; x < winR - 0.5; x += 1.3) world.add(box(0.06, 0.34, 0.1, darkSteel, x, pipeY + 0.08, pipeZ - 0.06));
+  for (let x = winL + 1.0; x < winR - 0.5; x += 1.3) back.add(box(0.06, 0.34, 0.1, darkSteel, x, pipeY + 0.08, pipeZ - 0.06));
   // 壓力錶
-  world.add(gauge(winR - 0.55, 1.45, pipeZ + 0.02));
+  back.add(gauge(winR - 0.55, 1.45, pipeZ + 0.02));
 
   // 牆燈：橘黃暖光燈箱，旁邊打點光
   for (const [x, y] of opts.lamps ?? []) {
@@ -464,7 +468,7 @@ export function buildRoom(scene, opts) {
     lamp.add(box(0.36, 0.2, 0.08, darkSteel, 0, 0, 0));
     lamp.add(box(0.28, 0.12, 0.05, warm(), 0, 0, 0.05));
     lamp.position.set(x, y, z + 0.2);
-    world.add(lamp);
+    back.add(lamp);
   }
   for (const [x, zz] of ctx.backdrop ? [] : opts.lights ?? []) {
     // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區（鄰房佈景不打，免得燈太多）
@@ -474,10 +478,10 @@ export function buildRoom(scene, opts) {
   }
 
   // 天花板樑與吊燈
-  world.add(box(room.halfWidth * 2, 0.24, 0.28, darkSteel, 0, 3.0, z + 0.2));
+  back.add(box(room.halfWidth * 2, 0.24, 0.28, darkSteel, 0, 3.0, z + 0.2));
   for (const x of [-3.5, 0, 3.5]) {
-    world.add(box(1.2, 0.1, 0.16, darkSteel, x, 2.86, z + 0.32));
-    world.add(box(1.1, 0.04, 0.1, warm(0.7), x, 2.8, z + 0.32));
+    back.add(box(1.2, 0.1, 0.16, darkSteel, x, 2.86, z + 0.32));
+    back.add(box(1.1, 0.04, 0.1, warm(0.7), x, 2.8, z + 0.32));
   }
 
   // 護欄
@@ -514,7 +518,7 @@ export function buildRoom(scene, opts) {
   const TRACK_Y = -0.7;
   const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
   rail.castShadow = false;
-  outside.add(rail);
+  if (!ctx.outside) outside.add(rail); // 外壁甲板沒有後牆，看得到後面：不畫下層的軌道
   const train = new THREE.Group();
   train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
   for (let i = 0; i < 4; i++) {
@@ -523,7 +527,7 @@ export function buildRoom(scene, opts) {
   train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
-  outside.add(train);
+  if (!ctx.outside) outside.add(train);
 
   const guide = guidePath();
   if (!ctx.backdrop) world.add(guide.group);
