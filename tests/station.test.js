@@ -3,7 +3,7 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, sideRooms, doorBetween, walkBetween, pickDoorZ, DOOR, adjacent, roomsBetween, routePoints, worldOffset, linkInto, loadProgress, markDone, PROGRESS_KEY,
+  ROOMS, LINKS, COLS, DECKS, MODULES, moduleOf, levelBefore, roomById, sideRooms, doorBetween, walkBetween, pickDoorZ, DOOR, adjacent, roomsBetween, routePoints, worldOffset, colX, trekTo, hatchEnds, linkInto, loadProgress, markDone, PROGRESS_KEY,
 } from '../src/station.js';
 
 // 從關卡清單的 import 讀出已經做好的關卡（不載入 three.js）
@@ -48,6 +48,27 @@ it('連續場景的偏移：相鄰兩間差 12 m，上下層差 4 m', () => {
   assert.equal(b.x - a.x, 12);
   assert.equal(up.y - low.y, 4);
   assert.equal(up.x, low.x);
+});
+
+it('轉軌站和主艙之間空 3 m：轉軌站往右多移 5.2 m，兩個端殼外側之間剛好 3 m', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  near(worldOffset('4-2').x - worldOffset('1-4').x, 12 + 5.2);
+  near(worldOffset('4-1').x - worldOffset('4-2').x, 12);
+  const mainOuter = colX(4) + 5.9 + 1.2, transferOuter = colX(5) - 5.9 - 1.2;
+  assert.ok(Math.abs(transferOuter - mainOuter - 3) < 1e-9);
+});
+
+it('3-4 到 4-1：沿外壁走過步橋、轉軌站艙頂，從艙口（鏡像）往下一層', () => {
+  const t = trekTo('3-4', '4-1');
+  assert.deepEqual(t.rooms, ['catwalk', 'roof', 'hatch']);
+  assert.equal(t.hatch.room, 'hatch');
+  assert.equal(t.hatch.rise, -4);
+  assert.equal(t.hatch.mirror, true);
+  assert.equal(trekTo('3-3', '3-4'), null); // 隔壁的關卡直接走過去，不經背景房間
+  assert.equal(trekTo('2-4', '3-1'), null);
+  const down = LINKS.find((l) => l.from === 'hatch');
+  assert.deepEqual(hatchEnds(down), { upper: 'hatch', lower: '4-1' });
+  assert.deepEqual(hatchEnds(LINKS.find((l) => l.to === '3-1')), { upper: '3-1', lower: '2-4' });
 });
 
 it('過關進度：存進去讀得回來，壞掉的資料和不存在的關卡會略過', () => {

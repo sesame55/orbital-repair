@@ -112,3 +112,15 @@ it('照著提示做，各種題目都同步得了', () => {
     assert.ok(s.coupled, `題目 ${diff} ${chalk} 沒同步：${repairHint(s)}`);
   }
 });
+
+it('從轉軌站艙頂的艙口降下來：艙口正下方站得下、走得到起點，不壓到定點', async () => {
+  const L = await import('../src/levels/4-1/layout.js');
+  const { LINKS, HATCH_RADIUS } = await import('../src/station.js');
+  const { findPath } = await import('../src/pathfind.js');
+  const at = LINKS.find((l) => l.to === '4-1').at;
+  assert.ok(L.walkable(at.x, at.z));
+  assert.ok(findPath(at, L.START, L.walkable));
+  // 升降台（半徑約 0.6）不蓋到任何定點；爬梯貼右牆，在可走範圍外
+  for (const s of L.SPOTS) assert.ok(Math.hypot(s.x - at.x, s.z - at.z) > HATCH_RADIUS + 0.3, `定點 ${s.id} 太靠近艙口`);
+  assert.ok(at.x + 0.5 > L.ROOM.maxX);
+});

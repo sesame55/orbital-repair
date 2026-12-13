@@ -30,7 +30,8 @@ export const DECKS = [
 /** 艙段：剖面上各自包一個外殼的幾欄（外壁甲板在殼頂上，不算在殼裡）。 */
 export const MODULES = [
   { id: 'main', name: '汐環主艙', cols: [0, 4] },
-  { id: 'transfer', name: '轉軌站', cols: [5, 6] },
+  // gap：和左邊艙段之間往右多空幾公尺（031：兩個端殼外側之間空 3 m，外壁甲板用連絡步橋接起來）
+  { id: 'transfer', name: '轉軌站', cols: [5, 6], gap: 5.2 },
 ];
 
 /**
@@ -85,7 +86,8 @@ export const LINKS = [
   { from: '3-4', to: 'catwalk', kind: 'walk', via: '連絡步橋（外壁線束修好、步橋的燈亮起後）' },
   { from: 'catwalk', to: 'roof', kind: 'walk', via: '連絡步橋，走到轉軌站的艙頂' },
   { from: 'roof', to: 'hatch', kind: 'walk', via: '艙頂步道' },
-  { from: 'hatch', to: '4-1', kind: 'ladder', via: '艙頂艙口和爬梯，爬進轉軌站' },
+  // 轉軌站艙頂右端的艙口：023 的艙口組件左右鏡像（mirror），升降台往下開到 4-1
+  { from: 'hatch', to: '4-1', kind: 'ladder', via: '艙頂艙口的升降台，下到轉軌站', at: { x: 5.1, z: -0.4 }, mirror: true },
   { from: '4-1', to: '4-2', kind: 'door', via: '側門（兩組轉子同步接軌後打開）' },
   { from: '4-2', to: '4-3', kind: 'lift', via: '升降平台，下到轉軌站下層' },
   { from: '4-3', to: '4-4', kind: 'door', via: '側門（轉軌橋推到底後打開）' },
@@ -112,7 +114,13 @@ export function worldOffset(id) {
   const r = roomById(id);
   if (!r) return null;
   const rows = DECKS.length - 1;
-  return { x: (r.col - (COLS - 1) / 2) * ROOM_PITCH, y: (rows - deckOf(r).row) * DECK_HEIGHT };
+  return { x: colX(r.col), y: (rows - deckOf(r).row) * DECK_HEIGHT };
+}
+
+/** 第 col 欄的中心在站體座標的 x（欄 3 在 0；艙段之間有 gap 的往右多移）。 */
+export function colX(col) {
+  const gaps = MODULES.reduce((s, m) => s + (m.gap && col >= m.cols[0] ? m.gap : 0), 0);
+  return (col - (COLS - 1) / 2) * ROOM_PITCH + gaps;
 }
 
 /** 兩間房是不是相鄰（共用一面側牆，或上下同一欄）。 */
@@ -174,6 +182,30 @@ export function walkBetween(a, b) {
 
 export const DOOR = { width: 1.3, x: 6.0, inside: 5.1 }; // 側門寬、側牆中心 x、門內側站的位置 |x|
 export const HATCH_RADIUS = 0.65; // 爬梯艙口半徑（023：直徑 1.3）
+
+/**
+ * 從關卡 a 沿外壁步道走過幾間背景房間，再從艙口下到（或上到）關卡 b：
+ * { rooms: 經過的背景房間, hatch: { room: 艙口在哪一間, at, mirror, rise: b 比艙口那間高幾公尺（往下是負的） } }；走不到回傳 null。
+ */
+export function trekTo(a, b) {
+  const rooms = [];
+  let cur = a;
+  for (let i = 0; i < COLS; i++) {
+    const hatch = rooms.length ? LINKS.find((l) => l.kind === 'ladder' && l.at && l.from === cur && l.to === b) : null;
+    if (hatch) return { rooms, hatch: { room: cur, at: hatch.at, mirror: !!hatch.mirror, rise: worldOffset(b).y - worldOffset(cur).y } };
+    const next = LINKS.find((l) => l.kind === 'walk' && l.from === cur);
+    if (!next || roomById(next.to)?.level) return null;
+    rooms.push(next.to);
+    cur = next.to;
+  }
+  return null;
+}
+
+/** 艙口通道上下兩間：{ upper, lower }（高的那間是艙口，低的那間放爬梯和升降台）。 */
+export function hatchEnds(link) {
+  const up = worldOffset(link.to).y > worldOffset(link.from).y;
+  return up ? { upper: link.to, lower: link.from } : { upper: link.from, lower: link.to };
+}
 
 /** 從 a 搭艙口升降台上到 b：{ at: 艙口中心, rise: b 高幾公尺 }；不是往上的艙口回傳 null。 */
 export function hatchUp(a, b) {
