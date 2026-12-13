@@ -1,6 +1,6 @@
 # 023 站體外殼模組（共用側牆、側門、樓板、站體兩端）
 
-- 狀態：v0.1 已交付，部分接進遊戲（待畫面與效能驗收）
+- 狀態：v0.2 已整合（連續場景全部用上，待畫面與效能驗收）
 - 檔案：`models-src/station-shell.glb`（原始檔；遊戲用的壓縮版 `assets/models/station-shell.glb` 由 Claude 產生）
 - 對應關卡：全部（連續關卡的第 2 步，見 `docs/handoff/station-layout.md`）
 

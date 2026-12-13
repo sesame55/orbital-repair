@@ -1,6 +1,6 @@
 # 020 電池冷藏櫃與冷凝器
 
-- 狀態：待製作
+- 狀態：已整合（2-4，待試玩確認）
 - 檔案：`models-src/battery-cooler.glb`（原始檔；遊戲用的壓縮版 `assets/models/battery-cooler.glb` 由 Claude 產生）
 - 對應關卡：2-4 電池冷藏櫃壓縮機
 

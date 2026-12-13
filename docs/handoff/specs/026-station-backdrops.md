@@ -1,6 +1,6 @@
 # 026 背景房間與佈景（機房、服務艙、電池櫃）
 
-- 狀態：已交付
+- 狀態：已整合（機房、服務艙等背景房間，待試玩確認）
 - 檔案：`models-src/station-backdrops.glb`（原始檔；遊戲用的壓縮版 `assets/models/station-backdrops.glb` 由 Claude 產生）
 - 對應關卡：連續關卡的背景房間（機房、服務艙）和 1-4 的佈景，見 `docs/handoff/station-layout.md`
 

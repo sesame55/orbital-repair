@@ -1,6 +1,6 @@
 # 021 中繼天線、遮板座與天線控制台
 
-- 狀態：待製作
+- 狀態：已整合（3-1，待試玩確認）
 - 檔案：`models-src/relay-antenna.glb`（原始檔；遊戲用的壓縮版 `assets/models/relay-antenna.glb` 由 Claude 產生）
 - 對應關卡：3-1 中繼天線（第 3 區 外壁的第一關）
 

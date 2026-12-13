@@ -1,6 +1,6 @@
 # 029 離合器組、零件架、報廢箱與四種離合器零件
 
-- 狀態：待製作
+- 狀態：已整合（4-2，待試玩確認）
 - 檔案：`models-src/clutch-pack.glb`（原始檔；遊戲用的壓縮版 `assets/models/clutch-pack.glb` 由 Claude 產生）
 - 對應關卡：4-2 離合器組（第 4 區 轉軌站的第二關）
 - 試接合控制台沿用 006 `test-console`，不用重做。

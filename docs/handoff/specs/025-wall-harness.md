@@ -1,6 +1,6 @@
 # 025 外壁線束、接線盒、燈號盤與燈號
 
-- 狀態：已交付
+- 狀態：已整合（3-4，待試玩確認）
 - 檔案：`models-src/wall-harness.glb`（原始檔；遊戲用的壓縮版 `assets/models/wall-harness.glb` 由 Claude 產生）
 - 對應關卡：3-4 外壁線束（第 3 區 外壁的最後一關）
 

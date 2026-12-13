@@ -1,6 +1,6 @@
 # 022 氣密艙門、供氣管路與控制盤
 
-- 狀態：待製作
+- 狀態：已整合（3-2，待試玩確認）
 - 檔案：`models-src/airlock-line.glb`（原始檔；遊戲用的壓縮版 `assets/models/airlock-line.glb` 由 Claude 產生）
 - 對應關卡：3-2 氣密艙門（第 3 區 外壁的第二關）
 

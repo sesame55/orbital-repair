@@ -1,6 +1,6 @@
 # 031 連絡步橋與轉軌站艙頂（步橋、橋頭門架、散熱鰭片、訊號桅杆）
 
-- 狀態：待製作
+- 狀態：已整合（3-4 → 4-1 過場，待試玩確認）
 - 檔案：`models-src/catwalk-roof.glb`（原始檔；遊戲用的壓縮版 `assets/models/catwalk-roof.glb` 由 Claude 產生）
 - 對應房間：外壁甲板欄 4–6 的三間背景房間（`src/station.js` 的 `catwalk`、`roof`、`hatch`），見 `docs/handoff/station-layout.md`
 

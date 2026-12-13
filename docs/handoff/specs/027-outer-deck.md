@@ -1,6 +1,6 @@
 # 027 外壁甲板結構（氣密艙外殼、甲板護欄、燈柱）
 
-- 狀態：已交付
+- 狀態：已整合（外壁甲板 3-1 到 3-4，待試玩確認）
 - 檔案：`models-src/outer-deck.glb`（原始檔；遊戲用的壓縮版 `assets/models/outer-deck.glb` 由 Claude 產生）
 - 對應關卡：第 3 區 外壁（3-1 到 3-4），見 `docs/handoff/station-layout.md`
 
