@@ -128,6 +128,7 @@ kbd {
 [data-by='橘-12'] { --who: #ffa468; --who-bar: #e2742f; --who-bg: #35201a; }
 [data-by='白-11'] { --who: #dfe9ee; --who-bar: #a9bcc6; --who-bg: #22303a; }
 [data-by='綠-20'] { --who: #86e0a0; --who-bar: #3fa865; --who-bg: #15301f; }
+[data-by='灰-03'] { --who: #b9b4aa; --who-bar: #857f73; --who-bg: #2b2a28; }
 .radio-name { display: block; color: var(--who, #7db4ff); font-size: 0.75rem; letter-spacing: 0.08em; margin-bottom: 3px; }
 #radio {
   position: fixed; top: 96px; left: 22px; z-index: 4; width: min(360px, calc(100vw - 44px)); padding: 10px 14px;
@@ -183,11 +184,13 @@ body.overview #done { display: none; }
 .line-status { margin-top: 6px; font-size: 0.85rem; color: var(--ink); text-align: left; }
 #overview-story {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(1040px, calc(100vw - 24px));
-  display: grid; gap: 8px; padding: 10px 20px; max-height: 35vh; overflow: auto; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
+  display: grid; gap: 4px; padding: 6px 20px; max-height: 35vh; overflow: auto; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
 }
 /* 紀錄會越來越多：分兩欄，放不下就捲動，不往上蓋住站體 */
-#overview-story .line { padding-top: 12px; }
-#overview-records { font-size: 0.8rem; }
+#overview-story .line { padding-top: 10px; }
+#overview-records { font-size: 0.78rem; line-height: 1.32; }
+#overview-records h3 { margin-bottom: 2px; }
+.records .truth { margin-left: 14px; color: var(--amber); letter-spacing: 0; }
 #overview-records ol { columns: 2; column-gap: 28px; }
 #overview-records li { break-inside: avoid; }
 @media (prefers-reduced-motion: reduce) { .line-seg, .line-train { transition: none; } }

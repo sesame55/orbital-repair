@@ -1,5 +1,5 @@
 // 主線故事的畫面：開場卡、對講機訊息、首班車線路圖、調度紀錄。文字和進度在 story.js。
-import { AREAS, INTRO, SPEAKERS, lineView, records } from './story.js';
+import { AREAS, INTRO, SPEAKERS, lineView, records, truth } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -52,12 +52,15 @@ export function renderRecords(root, done) {
   const { found, missing, total } = records(done);
   const list = make('ol');
   list.append(...found.map(recordItem));
-  const parts = [make('h3', '', `04:12 的調度紀錄 ${found.length}／${total}`), list];
+  const head = make('h3', '', `04:12 的調度紀錄 ${found.length}／${total}`);
+  const answer = truth(done);
+  if (answer) head.append(make('b', 'truth', answer));
+  const parts = [head, list];
   if (missing.length) parts.push(make('p', '', `${found.length ? '缺的幾頁' : '紀錄'}散在 ${missing.join('、')}，修好就會找到。`));
   root.replaceChildren(...parts);
 }
 
-/** 說話的人：名字和部門顏色（藍 調度、紫 搬運、橘 補給、白 巡檢、綠 能源）。 */
+/** 說話的人：名字和部門顏色（藍 調度、紫 搬運、橘 補給、白 巡檢、綠 能源、灰 老型號）。 */
 export function setSpeaker(box, by, suffix = '') {
   box.dataset.by = by;
   box.querySelector('.radio-name').textContent = SPEAKERS[by] + suffix;

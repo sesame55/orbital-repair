@@ -1,11 +1,14 @@
 // 主線故事：把停在半途的首班車一站一站接回家，同時拼出 04:12 那晚發生的事。
 // 這裡只有文字和進度的計算，不碰 DOM（畫面在 storyView.js），可以單獨測試。
-// 每一關的故事：call 進關時的對講機、cue 修到一半的反應（when 看關卡狀態）、
+// 每一關的故事：call 進關時的對講機、cue 修到一半的反應（when 看關卡狀態；有好幾句就寫成陣列）、
 // after 過關後引出下一關的話、next 下一關按鈕、record 找到的調度紀錄。沒寫故事的關卡照舊。
 // 說話的人寫在 by（SPEAKERS 的代號），沒寫就是調度機 藍-01；after 可以換人說（afterBy）。
 
-export const SPEAKERS = { '藍-01': '調度機 藍-01', '紫-08': '搬運機 紫-08', '橘-12': '補給亭 橘-12', '白-11': '巡檢機 白-11', '綠-20': '集光機 綠-20' };
+export const SPEAKERS = { '藍-01': '調度機 藍-01', '紫-08': '搬運機 紫-08', '橘-12': '補給亭 橘-12', '白-11': '巡檢機 白-11', '綠-20': '集光機 綠-20', '灰-03': '老維修機 灰-03' };
 export const speakerOf = (id, part) => (part === 'after' && STORY[id].afterBy) || STORY[id].by || '藍-01';
+
+/** 修到一半的話：[{ when, text }]。 */
+export const cuesOf = (id) => [STORY[id]?.cue ?? []].flat();
 
 export const INTRO = {
   time: '04:12',
@@ -77,7 +80,7 @@ export const STORY = {
     after: '首班車動了！它開到貨運層就停下來等。前面的路況我看不到，遠站的訊號從昨晚就斷了。天線在外壁，要麻煩你爬上去。',
     afterBy: '藍-01',
     next: '上外壁',
-    record: { time: '04:15:50', text: '全城充電座的電力剩四分鐘。藍-01 請求切離上層主電源，呼叫三次，沒有人回應。', from: '冷藏櫃的對講紀錄' },
+    record: { time: '04:15:50', text: '充電座的電力剩四分鐘。藍-01 請求切離主電源，呼叫三次，沒有人回應。', from: '冷藏櫃的對講紀錄' },
   },
   // 第 3 區：首班車要開上外壁，得先知道前面沒有車（3-1）、有人看過軌道（3-2）、軌道有電（3-3）、燈號看得到（3-4）
   '3-1': {
@@ -112,6 +115,27 @@ export const STORY = {
     next: '去轉軌站',
     record: { time: '04:12:05', text: '轉軌站：新舊轉子接合。相位錶讀數欄：沒有填。', from: '燈號盤的備份' },
   },
+  // 第 4 區：04:12 的真相（4-1），和畫錯記號的灰-03 一起把電送出去（4-2）
+  '4-1': {
+    call: '到了，昨晚就是從這裡開始的。兩個轉子一接合就跳脫，我到現在還不知道為什麼。',
+    cue: [
+      { when: (s) => s.readings > 0, text: '這個錶昨晚也在這裡。可是紀錄上，它的讀數那一欄是空的。' },
+      { when: (s) => s.chalkNoted, text: '粉筆記號對齊了，錶卻還差一格？……昨晚就是這樣接上去的。' },
+    ],
+    after: '那個記號是我畫的。我是灰-03，差了一格，自己沒看出來。七號，讓我幫忙吧，隔壁的離合器還在打滑。',
+    afterBy: '灰-03',
+    next: '去看離合器組',
+    record: { time: '04:12:04', text: '相位錶自動記錄：新舊轉子差一格。沒有人在看。', from: '相位錶的記錄紙' },
+  },
+  '4-2': {
+    by: '灰-03',
+    call: '離合器要一層一層拆，照順序裝回去。架上的備品是我放的，不過別只聽我說，每一片都量過再裝。',
+    cue: { when: (s) => s.bin.length > 0, text: '這片真的太薄了，換下來是對的。它轉了那麼久，可以休息了。' },
+    after: '首班車開進轉軌站了！昨晚我呼叫三次，沒有人回應。今天你們都在。再來要靠轉軌橋，送它上主線。',
+    afterBy: '藍-01',
+    next: '去看轉軌橋',
+    record: { time: '04:10:30', text: '人手不足，請退役的灰-03 回來畫對位記號。複查欄：空白。', from: '離合器的工作單' },
+  },
 };
 
 /** 首班車的路線：五站，每一站前面要修好哪些關卡（企劃中的也列進來，路線才看得到終點）。 */
@@ -140,6 +164,8 @@ const STATUS = [
   [10, '首班車停在貨運層，等外壁的軌道有電。'],
   [11, '首班車停在貨運層，等外壁的燈號。'],
   [12, '首班車開上外壁，等轉軌站修好。'],
+  [13, '首班車停在外壁，等轉軌站送電。'],
+  [14, '首班車開進轉軌站，停在轉軌橋前面。前面的路還在施工，敬請期待。'], // 4-3 還沒做
   [16, '首班車停在轉軌站，等零號月台。'],
   [19, '首班車抵達零號月台。'],
 ];
@@ -147,6 +173,7 @@ const STATUS = [
 /**
  * 線路圖：{ segments: [{ id, x0, x1, lit }], train: 列車位置, status }，位置是 0–1，一區佔一樣寬。
  * 第 1 區修好 1-1 列車滑到月台邊、1-2 靠站；之後整區修好才往前一站。
+ * 轉軌站例外：修好 4-2 就開進站，停在轉軌橋前面（半格）。
  */
 export function lineView(done) {
   const run = repairedRun(done);
@@ -156,7 +183,8 @@ export function lineView(done) {
   })));
   let areas = 0;
   for (let n = 0; areas < AREAS.length && run >= n + AREAS[areas].levels.length; areas++) n += AREAS[areas].levels.length;
-  const stop = run >= 2 ? Math.max(1, areas) : run / 2;
+  const atBridge = areas === 3 && run >= ORDER.indexOf('4-2') + 1;
+  const stop = atBridge ? 3.5 : run >= 2 ? Math.max(1, areas) : run / 2;
   let status = [...STATUS].reverse().find(([from]) => run >= from)[1];
   // 跳關玩過後面的：說清楚列車為什麼還在原地
   if (done.some((id) => ORDER.indexOf(id) > run)) status += `先修好 ${ORDER[run]}，線路才接得上。`;
@@ -169,6 +197,9 @@ export function records(done) {
   const found = all.filter((r) => done.includes(r.id)).sort((a, b) => a.time.localeCompare(b.time));
   return { found, missing: all.filter((r) => !done.includes(r.id)).map((r) => r.id), total: all.length };
 }
+
+/** 修好 4-1 才拼得出來的結論；還沒修好是 null。 */
+export const truth = (done) => (done.includes('4-1') ? '真相：對位只看粉筆記號，沒有人看相位錶，差一格就接上了。' : null);
 
 // ---------- 開場只在第一次播（存在瀏覽器） ----------
 export const INTRO_KEY = 'orbital-repair.intro';

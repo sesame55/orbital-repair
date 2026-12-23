@@ -1,4 +1,5 @@
 // 關卡 4-2 離合器組：把規則（state.js）、配置（layout.js）、場景（scene.js）接成 main.js 用的關卡控制器。
+import * as THREE from 'three';
 import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel, DONE_TIME } from './scene.js';
@@ -13,6 +14,10 @@ const TIMED = {
   test: { duration: 1.0, at: 0.55, button: true },
 };
 
+// 電送進轉軌站後，首班車從左邊（外壁那頭）開進來，停在窗外；鏡頭轉向窗戶
+const TRAIN = { from: -26, stop: -2.9, start: 1.0, time: 4.5 };
+const TRAIN_VIEW = { x: -2.0, z: -0.9, y: 0.3, zoom: 0.08 }; // 拉遠一點、目標放低，才不會被窗框擋住車身
+
 export default {
   id: '4-2',
   eyebrow: '汐環 · 轉軌站 · 4-2',
@@ -21,7 +26,7 @@ export default {
   qTool: '測厚規（零件架上的摩擦片）',
   qMiss: '右鍵（Q）在這裡沒有作用：測厚規要站在零件架前，量掛在上面的摩擦片',
   tip: 'E 拆裝零件、報廢、試接合 · Q 測厚規（零件架上的摩擦片） · 從最外層拆起，照原本的順序裝回 · 摩擦片低於 2.60 mm 要換 · 備品也要量',
-  done: { eyebrow: '維修紀錄 · 第 14 頁', title: '離合器組接合了', text: '量過厚度，換掉太薄的摩擦片，混進來的舊備品也沒裝上去。照原本的順序裝回，離合器咬得很緊，新轉子的電送進轉軌站。' },
+  done: { eyebrow: '維修紀錄 · 第 14 頁', title: '離合器組接合了', text: '離合器咬得很緊，新轉子的電送進轉軌站，首班車開進來了。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
@@ -54,7 +59,7 @@ export default {
         return level.busy;
       },
       get finished() {
-        return doneT > DONE_TIME;
+        return doneT > Math.max(DONE_TIME, TRAIN.start + TRAIN.time + 1);
       },
 
       reset() {
@@ -84,7 +89,7 @@ export default {
       },
       actionAt: (spot, key) => G.actionAt(state, spot, key),
       inWork: (pos) => !!zone(pos),
-      focus: (pos) => zone(pos)?.focus ?? null,
+      focus: (pos) => zone(pos)?.focus ?? (doneT >= TRAIN.start ? TRAIN_VIEW : null),
 
       begin(a, pose) {
         const where = a.spot.id === 'pack' ? 'pack' : 'rack';
@@ -124,6 +129,7 @@ export default {
         if (doneT >= 0) {
           doneT += dt;
           if (doneT > DONE_TIME - 0.4) G.complete(state);
+          if (doneT > TRAIN.start) room.setTrain(THREE.MathUtils.lerp(TRAIN.from, TRAIN.stop, THREE.MathUtils.smootherstep((doneT - TRAIN.start) / TRAIN.time, 0, 1)));
         }
         room.setGuide(state.touched || state.fixed ? null : GUIDE_CONSOLE);
         room.update(time);

@@ -67,7 +67,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     fixed: false,
     touched: false,
     done: false,
-    log: ['委託單（調度機 藍-01）：轉子接上了，可是聯軸器的離合器組一出力就打滑，送不出電。'],
+    log: ['委託單（老維修機 灰-03）：轉子接上了，可是聯軸器的離合器組一出力就打滑，送不出電。'],
   };
 }
 

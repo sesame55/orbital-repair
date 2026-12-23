@@ -8,7 +8,7 @@ import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.js';
 import { RATING_NAME, loadBest, saveBest, starText, starsFor } from './rating.js';
-import { STORY, speakerOf, introSeen, markIntroSeen } from './story.js';
+import { STORY, cuesOf, speakerOf, introSeen, markIntroSeen } from './story.js';
 import { createRadio, playIntro, renderFound, renderLine, renderRecords, setSpeaker } from './storyView.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
@@ -516,7 +516,7 @@ const stationMap = createStationMap(LEVELS, {
 // ---------- 主線故事：開場、對講機、過關後引出下一關 ----------
 const radio = createRadio();
 let introOpen = false;
-let cued = false; // 這一輪說過修到一半的那句話了
+let cued = 0; // 這一輪說過幾句修到一半的話
 
 /** 進關時的對講機；第一次進 1-1 先播開場。 */
 async function openStory(id, index) {
@@ -534,10 +534,12 @@ async function openStory(id, index) {
 
 function updateStory(dt) {
   const id = LEVELS[levelIndex].id;
-  const cue = STORY[id]?.cue;
-  if (cue && !cued && cue.when(ctl.state)) {
-    cued = true;
-    radio.say(cue.text, speakerOf(id));
+  const cues = cuesOf(id);
+  // 後面的條件先成立就直接說後面那句，前面的不補
+  const at = cues.findLastIndex((c) => c.when(ctl.state));
+  if (at >= cued) {
+    cued = at + 1;
+    radio.say(cues[at].text, speakerOf(id));
   }
   // 過關卡片上有自己的話，總覽開著時也先收起來
   if (!$('done').hidden || station.overview.isOpen) radio.clear();
@@ -791,7 +793,7 @@ function reset() {
   $('done').hidden = true;
   keys.clear();
   radio.clear();
-  cued = false;
+  cued = 0;
 }
 
 /** arrive：從側門走進來（{ side, z }）——機器人放在門口，鏡頭跟著平移，不重設視角。 */
