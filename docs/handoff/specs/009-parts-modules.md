@@ -1,6 +1,6 @@
 # 009 零件匣（保險絲匣、繼電器匣）
 
-- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/009-parts-modules-r1.md)）；已接進遊戲（待試玩確認）
+- 狀態：已接進遊戲（待試玩確認）；配色 v1.1 已修正（[第 1 輪回饋](../feedback/009-parts-modules-r1.md)）
 - 檔案：`models-src/parts-modules.glb`（原始檔；遊戲用的壓縮版 `assets/models/parts-modules.glb` 由 Claude 產生）
 - 對應關卡：1-2 月台閘門馬達；之後其他配電設備也會沿用（企劃〈標準零件庫〉）
 
@@ -62,4 +62,4 @@
 
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
-| | | |
+| 2026-12-23 | v1.1 配色 | Claude：直接改 GLB，換成 023 的 `shell-*` 材質並逐零件重新指定，重新壓縮，補上 `previews/parts-modules.png`。網格、UV、節點和前一版完全相同，燈的材質沒動。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |
