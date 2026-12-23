@@ -1,6 +1,6 @@
 # 006 測試台
 
-- 狀態：v1.2 已交付（待遊戲內畫面與效能驗收）
+- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/006-test-console-r1.md)）；v1.2 已交付（待遊戲內畫面與效能驗收）
 - 檔案：`models-src/test-console.glb`（原始檔；遊戲用的壓縮版 `assets/models/test-console.glb` 由 Claude 產生）
 - 對應關卡：1-1，之後需要「送電測試／啟動」的維修點都會沿用
 

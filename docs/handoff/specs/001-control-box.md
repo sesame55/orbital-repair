@@ -1,6 +1,6 @@
 # 001 雙線圈控制箱
 
-- 狀態：v1.2 已交付（待遊戲內畫面與效能驗收）
+- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/001-control-box-r1.md)）；v1.2 已交付（待遊戲內畫面與效能驗收）
 - 檔案：`models-src/control-box.glb`（原始檔；遊戲用的壓縮版 `assets/models/control-box.glb` 由 Claude 產生）
 - 對應關卡：1-1（企劃〈關卡 01 開發與驗收〉）
 

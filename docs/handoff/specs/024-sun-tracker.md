@@ -1,6 +1,6 @@
 # 024 追日齒輪箱、齒輪組、齒輪架與太陽板
 
-- 狀態：已整合（3-3，待試玩確認）
+- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/024-sun-tracker-r1.md)）；已整合（3-3，待試玩確認）
 - 檔案：`models-src/sun-tracker.glb`（原始檔；遊戲用的壓縮版 `assets/models/sun-tracker.glb` 由 Claude 產生）
 - 對應關卡：3-3 太陽板追日馬達（第 3 區 外壁）
 

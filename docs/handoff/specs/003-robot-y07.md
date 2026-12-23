@@ -1,6 +1,6 @@
 # 003 維修機 黃-07（玩家機器人）
 
-- 狀態：v1.2 已交付（待遊戲內畫面與效能驗收）
+- 狀態：需修改（金屬度，見 [第 2 輪回饋](../feedback/003-robot-y07-r2.md)）；v1.2 已交付（待遊戲內畫面與效能驗收）
 - 檔案：`models-src/robot-y07.glb`（原始檔；遊戲用的壓縮版 `assets/models/robot-y07.glb` 由 Claude 產生）
 
 > 開工前先讀 `docs/handoff/README.md` 的〈每次建模前先讀〉與〈美術方向〉，外觀以 `docs/handoff/reference/concept-art.png` 為準。

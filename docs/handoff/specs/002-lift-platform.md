@@ -1,6 +1,6 @@
 # 002 磁浮升降平台
 
-- 狀態：v1.2 已交付（待遊戲內畫面與效能驗收）
+- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/002-lift-platform-r1.md)）；v1.2 已交付（待遊戲內畫面與效能驗收）
 - 檔案：`models-src/lift-platform.glb`（原始檔；遊戲用的壓縮版 `assets/models/lift-platform.glb` 由 Claude 產生）
 - 對應關卡：1-1
 
