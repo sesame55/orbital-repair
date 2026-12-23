@@ -9,6 +9,8 @@ import {
 } from './layout.js';
 
 const DURATION = { take: { bay: 1.3, cart: 1.0 }, put: { bay: 1.3, cart: 1.0 } };
+// 首班車：修好 1-1 後停在隔壁窗外（這裡看是左邊 12 m），閘門開了才靠過來
+const TRAIN_WAIT = 0.4 - 12;
 const TIMED = {
   measure: { duration: 1.4, at: 0.75 },
   switch: { duration: 1.0, at: 0.55, button: true },
@@ -23,7 +25,7 @@ export default {
   qTool: '測電筆',
   qMiss: '這裡沒有量測點',
   tip: 'E 操作 · Q 用測電筆量電（站在量測點前）· 一次只能拿一個零件匣 · 指向零件匣查看位置',
-  done: { eyebrow: '維修紀錄 · 第 2 頁', title: '月台閘門恢復運作', text: '列車進站，乘客開始上車。' },
+  done: { eyebrow: '維修紀錄 · 第 2 頁', title: '首班車靠站了', text: '閘門打開，三十一位旅客平安下車。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
@@ -67,6 +69,7 @@ export default {
         level = createLevel(scene, assets);
         level.init(state);
         room.reset();
+        room.setTrain(TRAIN_WAIT);
         doneT = -1;
         switched = false;
       },
@@ -124,12 +127,11 @@ export default {
 
       update(dt, { time, pose, reach, press, action, current }) {
         if (state.open && state.gate < 1) state.gate = Math.min(1, state.gate + dt / 2.2);
-        // 完成演出：列車從左邊駛入，停在閘門外
+        // 完成演出：等在月台邊的首班車靠過來，停在閘門外
         if (doneT >= 0) {
           doneT += dt;
-          room.train.visible = true;
           const arrive = Math.min(1, Math.max(0, doneT / 5));
-          room.train.position.x = THREE.MathUtils.lerp(-30, GATE.x, 1 - (1 - arrive) ** 3);
+          room.setTrain(THREE.MathUtils.lerp(TRAIN_WAIT, GATE.x, THREE.MathUtils.smootherstep(arrive, 0, 1)));
         }
         // 地上的導引虛線：第一次打開閘門開關之前指向開關，閘門全開後指向閘門口
         if (state.switchOn) switched = true;

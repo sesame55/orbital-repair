@@ -71,7 +71,7 @@ export function createState({ worn, random = Math.random } = {}) {
     fixed: false, // 試運轉確認四座都正常
     lift: 0, // 完成演出：平台上升進度（畫面推進）
     done: false,
-    log: ['委託單：七號月台的升降平台一升降就發出刺耳的摩擦聲。'],
+    log: ['委託單（調度機 藍-01）：通往上層的升降平台一升降就發出刺耳的摩擦聲。'],
   };
 }
 

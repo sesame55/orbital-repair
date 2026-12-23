@@ -38,7 +38,7 @@ export function createState() {
     touched: false,
     wasted: false, // 電用光過（之後提示說得直接一點）
     done: false,
-    log: ['委託單：這一段主電源停了。閘門和平台都要靠一顆備援電池輪流供電。'],
+    log: ['委託單（調度機 藍-01）：這一段主電源停了。往貨運層的閘門和平台都要靠一顆備援電池輪流供電。'],
   };
 }
 

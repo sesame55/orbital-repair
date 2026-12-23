@@ -8,6 +8,8 @@ import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.js';
 import { RATING_NAME, loadBest, saveBest, starText, starsFor } from './rating.js';
+import { STORY, introSeen, markIntroSeen } from './story.js';
+import { createRadio, playIntro, renderFound, renderLine, renderRecords } from './storyView.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 import { ROOM_MODEL, setRoomStructure } from './room.js';
@@ -162,6 +164,11 @@ const keys = new Set();
 const MOVE = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  // 開場卡：E 也可以關掉（空白鍵和 Enter 由按鈕自己處理）
+  if (introOpen) {
+    if (k === 'e' && !e.repeat) $('intro-go').click();
+    return;
+  }
   // 站點圖開著時，遊戲不收按鍵（M 或 Esc 關掉）
   if (stationMap.isOpen) {
     if ((k === 'escape' || k === 'm') && !stationMap.busy) stationMap.close();
@@ -506,6 +513,46 @@ const stationMap = createStationMap(LEVELS, {
   },
 });
 
+// ---------- 主線故事：開場、對講機、過關後引出下一關 ----------
+const radio = createRadio();
+let introOpen = false;
+let cued = false; // 這一輪說過修到一半的那句話了
+
+/** 進關時的對講機；第一次進 1-1 先播開場。 */
+async function openStory(id, index) {
+  if (index === 0 && !introSeen(store)) {
+    introOpen = true;
+    document.body.classList.add('intro');
+    keys.clear();
+    await playIntro();
+    introOpen = false;
+    document.body.classList.remove('intro');
+    markIntroSeen(store);
+  }
+  if (STORY[id] && LEVELS[levelIndex].id === id && !ctl.state.done) radio.say(STORY[id].call);
+}
+
+function updateStory(dt) {
+  const cue = STORY[LEVELS[levelIndex].id]?.cue;
+  if (cue && !cued && cue.when(ctl.state)) {
+    cued = true;
+    radio.say(cue.text);
+  }
+  // 過關卡片上有自己的話，總覽開著時也先收起來
+  if (!$('done').hidden || station.overview.isOpen) radio.clear();
+  radio.update(dt);
+}
+
+/** 過關卡片：藍-01 的話、找到的調度紀錄、首班車線路圖。沒寫故事的關卡不顯示。 */
+function showStory(id, first) {
+  const story = STORY[id];
+  $('done-story').hidden = !story;
+  if (!story) return;
+  $('done-call').textContent = story.after;
+  renderFound($('done-record'), story.record);
+  renderLine($('done-line'), progress, { from: first ? progress.filter((p) => p !== id) : null });
+}
+
 function openStationMap() {
   keys.clear();
   stationMap.open({ current: LEVELS[levelIndex]?.id, done: progress });
@@ -527,6 +574,9 @@ function openOverview() {
   robot.path = action ? robot.path : [];
   $('tooltip').hidden = true;
   $('overview-bar').hidden = false;
+  renderLine($('overview-line'), progress);
+  renderRecords($('overview-records'), progress);
+  $('overview-story').hidden = false;
   station.overview.open((id) => {
     closeOverview();
     const i = LEVELS.findIndex((l) => l.id === id);
@@ -537,6 +587,7 @@ function openOverview() {
 function closeOverview() {
   station.overview.close();
   $('overview-bar').hidden = true;
+  $('overview-story').hidden = true;
 }
 
 /**
@@ -737,6 +788,8 @@ function reset() {
   notice = null;
   $('done').hidden = true;
   keys.clear();
+  radio.clear();
+  cued = false;
 }
 
 /** arrive：從側門走進來（{ side, z }）——機器人放在門口，鏡頭跟著平移，不重設視角。 */
@@ -762,6 +815,7 @@ async function loadLevel(index, { arrive = null } = {}) {
   $('done-title').textContent = def.done.title;
   $('done-text').textContent = def.done.text;
   $('next').hidden = !LEVELS[index + 1];
+  $('next').textContent = STORY[def.id]?.next ?? '下一關';
   $('level').value = String(index);
   for (const el of [...$('labels').querySelectorAll('[data-level]')]) el.remove();
   $('log').replaceChildren();
@@ -787,6 +841,7 @@ async function loadLevel(index, { arrive = null } = {}) {
   station.showNeighbors(def.id);
   $('loading').hidden = true;
   loading = false;
+  openStory(def.id, index);
 }
 
 /** 先把這一關的模型載好（已經載過的跳過）；過關走路線動畫時可以同時載。 */
@@ -818,7 +873,7 @@ function moveRobot(dt) {
     }
     return;
   }
-  if (action || ctl.state.done || transit || station.overview.isOpen) return;
+  if (action || ctl.state.done || transit || introOpen || station.overview.isOpen) return;
   const down = (a, b) => keys.has(a) || keys.has(b);
   const ix = Number(down('arrowright', 'd')) - Number(down('arrowleft', 'a'));
   const iz = Number(down('arrowdown', 's')) - Number(down('arrowup', 'w'));
@@ -1036,9 +1091,9 @@ function updateUI(acts) {
   if (ctl.finished && $('done').hidden && !stationMap.isOpen && !transit) {
     $('done').hidden = false;
     const id = LEVELS[levelIndex].id;
-    if (!progress.includes(id)) {
-      progress = markDone(store, id);
-    }
+    const first = !progress.includes(id);
+    if (first) progress = markDone(store, id);
+    showStory(id, first);
     showRating(id);
     refreshLevelOptions();
   }
@@ -1073,10 +1128,12 @@ function frame(now) {
     ctl.robot.rotation.y = robot.heading;
     const acts = currentActions();
     const pose = { x: robot.x, z: robot.z, heading: robot.heading };
-    ctl.update(dt, { time: now / 1000, pose, action, current: acts.e, ...actionPose() });
+    // 開場卡開著時，關卡的開場演出先等著
+    ctl.update(introOpen ? 0 : dt, { time: now / 1000, pose, action, current: acts.e, ...actionPose() });
     updateCamera(dt);
     hover();
     updateUI(acts);
+    updateStory(dt);
     bloom.render();
   }
   requestAnimationFrame(frame);

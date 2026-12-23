@@ -21,7 +21,7 @@ export default {
   models: ['battery-switch-box', 'backup-battery', 'lift-platform', 'guide-rail-lift', 'parts-cart', 'robot-y07'],
   qTool: '開關轉到「平台」',
   tip: 'E 操作／切換開關轉到「閘門」· Q 切換開關轉到「平台」· 閘門全開會卡住；平台要一直有電 · 電池只夠動兩次，沒電放回充電格',
-  done: { eyebrow: '維修紀錄 · 第 4 頁', title: '閘門和平台都到位了', text: '側門的閘門卡在全開，往貨運層 2-1 的路通了。' },
+  done: { eyebrow: '維修紀錄 · 第 4 頁', title: '閘門和平台都到位了', text: '側門卡在全開。後面的貨箱堆了一整晚，一箱都沒送出去。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {

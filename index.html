@@ -30,6 +30,16 @@
       </div>
     </header>
 
+    <div id="overview-story" hidden>
+      <div id="overview-line"></div>
+      <div id="overview-records" class="records"></div>
+    </div>
+
+    <button id="radio" type="button" title="點一下關掉" hidden>
+      <span class="radio-name">調度機 藍-01 · 對講機</span>
+      <span id="radio-text" role="status"></span>
+    </button>
+
     <section class="objective" role="status">
       <strong id="objective"></strong>
       <p id="hint"></p>
@@ -55,6 +65,11 @@
         <div class="eyebrow" id="done-eyebrow"></div>
         <h2 id="done-title"></h2>
         <p id="done-text"></p>
+        <div id="done-story" hidden>
+          <blockquote><span class="radio-name">調度機 藍-01</span><span id="done-call"></span></blockquote>
+          <div id="done-record" class="records"></div>
+          <div id="done-line"></div>
+        </div>
         <div id="done-rating" hidden>
           <div id="done-stars" role="img"></div>
           <strong id="done-grade"></strong>
@@ -69,6 +84,14 @@
     </div>
 
     <footer class="keys" id="keys">WASD／方向鍵 或 點地板 移動 · E／左鍵點設備 互動 · 拖曳旋轉 · 滾輪縮放</footer>
+    <div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-time" hidden>
+      <div class="intro-card">
+        <h2 id="intro-time"></h2>
+        <div id="intro-lines"></div>
+        <blockquote><span class="radio-name">調度機 藍-01 · 對講機</span><span id="intro-call"></span></blockquote>
+        <button id="intro-go" type="button" class="primary">接下委託</button>
+      </div>
+    </div>
     <div id="loading">載入中…</div>
     <script type="module" src="/src/main.js"></script>
   </body>

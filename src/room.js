@@ -663,6 +663,16 @@ export function buildRoom(scene, opts) {
     }
     train.add(box(3.4, 0.08, 1.12, mat('#e0aa22'), 0, 0.68, 0));
   }
+  // 車燈可以熄掉（1-1 停電時停在窗外的首班車）：發光的材質各自複製一份，不影響其他車廂
+  const trainLights = new Map();
+  train.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || !(o.material.emissive?.getHex() > 0)) return;
+    if (!trainLights.has(o.material)) {
+      const m = o.material.clone();
+      trainLights.set(o.material, { m, on: m.emissiveIntensity });
+    }
+    o.material = trainLights.get(o.material).m;
+  });
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
   if (!ctx.outside) outside.add(train);
@@ -673,6 +683,12 @@ export function buildRoom(scene, opts) {
   return {
     group: world,
     train,
+    /** 列車停在 x（公尺），level：車燈亮度 0–1。 */
+    setTrain(x, level = 1) {
+      train.visible = true;
+      train.position.x = x;
+      for (const { m, on } of trainLights.values()) m.emissiveIntensity = on * level;
+    },
     setGuide: guide.set,
     update: guide.update,
     reset() {

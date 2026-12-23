@@ -1,6 +1,7 @@
 // 站點圖：汐環的剖面地圖（SVG），顯示每一關在哪裡、修好了哪些、下一間怎麼走。
 // 兩種用法：上方「站點圖」按鈕打開瀏覽（點房間就開那一關），
 // 以及過關按「下一關」時，播一段機器人沿路線走到下一間的動畫再載入。
+import { renderLine } from './storyView.js';
 import { COLS, DECKS, MODULES, ROOMS, LINKS, roomById, cell, routePoints, linkInto, levelBefore } from './station.js';
 
 const CW = 150, CH = 92, PAD = 46, TOP = 30;
@@ -35,6 +36,7 @@ export function createStationMap(levels, { onPick }) {
         <button type="button" class="station-close" aria-label="關閉站點圖">關閉</button>
       </div>
       <div class="station-svg"></div>
+      <div class="station-line"></div>
       <p class="station-note" role="status"></p>
     </div>`;
   document.body.append(root);
@@ -89,6 +91,7 @@ export function createStationMap(levels, { onPick }) {
       svg.append(g);
     }
     holder.replaceChildren(svg);
+    renderLine(root.querySelector('.station-line'), done);
     return svg;
   }
 

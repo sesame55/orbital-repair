@@ -31,7 +31,7 @@ export function createState() {
     powered: false,
     bridge: 0,
     done: false,
-    log: ['啟動紀錄：平台升起時向右偏斜，保護裝置停機。右通道異常。'],
+    log: ['委託單（調度機 藍-01）：首班車停在七號月台外面，月台沒電，它進不來。', '啟動紀錄：平台升起時向右偏斜，保護裝置停機。右通道異常。'],
   };
 }
 
@@ -144,7 +144,7 @@ export function bridgePassable(state) {
 export function complete(state) {
   if (!bridgePassable(state) || state.done) return false;
   state.done = true;
-  state.log.push('完成：對岸艙門開啟，磁浮線恢復通車。');
+  state.log.push('完成：對岸艙門開啟，七號月台恢復供電。');
   return true;
 }
 
@@ -223,7 +223,7 @@ export function repairHint(state) {
 
 /** 畫面下方的目標與提示。 */
 export function objective(state, { nearBox, nearExit }) {
-  if (state.done) return { title: '月台已恢復通車', hint: '首班補給車正在進站。' };
+  if (state.done) return { title: '月台恢復供電', hint: '首班車正往月台邊滑過來。' };
   if (state.powered && state.bridge < 1) return { title: '平台升起中', hint: '等平台與月台齊平再通過。' };
   if (state.powered) {
     return nearExit

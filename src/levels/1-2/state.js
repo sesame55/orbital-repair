@@ -51,7 +51,7 @@ export function createState({ fault, random = Math.random } = {}) {
     open: false, // 閘門打開
     gate: 0, // 閘門開啟進度 0–1（畫面推進）
     done: false,
-    log: ['委託單：七號月台閘門完全不動，乘客無法上車。'],
+    log: ['委託單（調度機 藍-01）：七號月台閘門完全不動，首班車不能靠站，旅客下不來。'],
   };
 }
 
@@ -182,7 +182,7 @@ export function reseat(state) {
 export function complete(state) {
   if (!state.open || state.gate < 1 || state.done) return false;
   state.done = true;
-  state.log.push('完成：閘門開啟，乘客可以上車了。');
+  state.log.push('完成：閘門開啟，首班車靠站，旅客可以下車了。');
   return true;
 }
 
@@ -274,7 +274,7 @@ export function repairHint(state) {
 
 /** 畫面上方的目標與提示。 */
 export function objective(state, { nearMachine, nearExit }) {
-  if (state.done) return { title: '閘門已開啟', hint: '列車正在進站。' };
+  if (state.done) return { title: '閘門已開啟', hint: '首班車正在靠站。' };
   if (state.open && state.gate < 1) return { title: '閘門開啟中', hint: '等閘門完全打開。' };
   if (state.open) {
     return nearExit

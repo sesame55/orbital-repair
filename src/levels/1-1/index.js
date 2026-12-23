@@ -9,6 +9,8 @@ import {
 
 // 各種動作的時間（秒）與狀態在什麼時候改變（at：動作進度 0–1）
 const DURATION = { take: { slot: 1.3, cart: 1.0 }, put: { slot: 1.3, cart: 1.0 } };
+// 首班車：停電時熄著燈停在舷窗左邊，過關後滑到窗戶正後方
+const TRAIN = { stuck: -4.6, arrive: 0.4 };
 const TIMED = { test: { duration: 1.6, at: 1 }, activate: { duration: 1.0, at: 0.6 } };
 
 export default {
@@ -17,7 +19,7 @@ export default {
   title: '雙線圈控制箱',
   models: ['control-box', 'test-console', 'parts-cart', 'lift-platform', 'robot-y07', 'exit-door'],
   tip: '走到插槽、推車格位或測試台前按 E · 一次只能拿一枚線圈 · 指向線圈查看位置',
-  done: { eyebrow: '維修紀錄 · 第 1 頁', title: '磁浮線恢復通車', text: '首班補給車正在進站。' },
+  done: { eyebrow: '維修紀錄 · 第 1 頁', title: '月台恢復供電', text: '首班車亮著燈，慢慢滑到月台邊。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
@@ -33,7 +35,7 @@ export default {
       lights: [[-3.6, -2.2], [0.3, -2.3], [4.2, -1.9]],
       grates: [[-1.9, 2.3], [2.4, 0.9], [-4.6, -2.55]],
     });
-    let state, level, introT, doneT;
+    let state, level, introT, doneT, trainLit;
 
     const inWork = (pos) => near(pos, WORK, WORK.radius) && !state.powered && !state.done;
     const nearExit = (pos) => G.bridgePassable(state) && near(pos, EXIT, 1.2);
@@ -72,6 +74,8 @@ export default {
         room.reset();
         introT = 0;
         doneT = -1;
+        trainLit = 0;
+        room.setTrain(TRAIN.stuck, 0);
       },
 
       walkable: (x, z) => walkable(x, z, G.bridgePassable(state)),
@@ -127,13 +131,15 @@ export default {
       update(dt, { time, pose, reach, press, action, current }) {
         introT += dt;
         if (state.powered && state.bridge < 1) state.bridge = Math.min(1, state.bridge + dt / 1.6);
-        // 完成演出：艙門滑開、列車從左邊駛入，減速停在舷窗正後方
+        // 供電恢復：停在窗外的首班車亮燈
+        if (state.powered) trainLit = Math.min(1, trainLit + dt / 1.2);
+        room.setTrain(TRAIN.stuck, trainLit);
+        // 完成演出：艙門滑開、首班車滑到舷窗正後方
         if (doneT >= 0) {
           doneT += dt;
           level.setDoorOpen(Math.min(1, doneT / 1.2));
-          room.train.visible = true;
           const arrive = Math.min(1, Math.max(0, (doneT - 0.8) / 5));
-          room.train.position.x = THREE.MathUtils.lerp(-30, 0.4, 1 - (1 - arrive) ** 3);
+          room.setTrain(THREE.MathUtils.lerp(TRAIN.stuck, TRAIN.arrive, THREE.MathUtils.smootherstep(arrive, 0, 1)), trainLit);
         }
         // 平台升好之後，地上的導引虛線指向對岸艙門
         room.setGuide(G.bridgePassable(state) && !state.done ? GUIDE_EXIT : null);

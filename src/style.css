@@ -123,6 +123,57 @@ kbd {
 #done-best { color: var(--muted); font-size: 0.85rem; }
 .done-buttons { display: flex; gap: 10px; justify-content: center; }
 
+/* 主線故事：對講機、開場、調度紀錄、首班車線路圖 */
+.radio-name { display: block; color: #7db4ff; font-size: 0.75rem; letter-spacing: 0.08em; margin-bottom: 3px; }
+#radio {
+  position: fixed; top: 96px; left: 22px; z-index: 4; width: min(360px, calc(100vw - 44px)); padding: 10px 14px;
+  background: var(--panel); border: 1px solid #44648f; border-left: 4px solid #4d8fe8; line-height: 1.55;
+}
+blockquote {
+  margin: 0; padding: 8px 14px; text-align: left; line-height: 1.55; background: #13263c; border-left: 4px solid #4d8fe8; border-radius: 6px;
+}
+#intro {
+  position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 20px;
+  background: linear-gradient(#050a12b0, #050a12e8);
+}
+.intro-card { width: min(520px, 100%); display: grid; gap: 18px; justify-items: start; }
+.intro-card h2 { font-size: 3.4rem; line-height: 1; letter-spacing: 0.06em; color: var(--amber); font-variant-numeric: tabular-nums; }
+#intro-lines { display: grid; gap: 8px; font-size: 1.05rem; line-height: 1.7; }
+.intro-card blockquote { width: 100%; }
+#done-story { display: grid; gap: 12px; width: min(460px, calc(100vw - 56px)); justify-self: center; }
+/* 卡片寬度跟著故事欄，不被長句子撐開 */
+.done-card:has(#done-story:not([hidden])) { width: min(520px, calc(100vw - 24px)); }
+body.intro #repair, body.intro .objective, body.intro .keys { display: none; }
+body.overview #done { display: none; }
+.records { text-align: left; font-size: 0.88rem; line-height: 1.5; }
+.records h3 { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 4px; }
+.records ol { list-style: none; margin: 0; padding: 0; }
+.records li { list-style: none; display: flex; gap: 10px; }
+.records time { color: var(--amber); font-variant-numeric: tabular-nums; }
+.records p { color: var(--muted); }
+.line { padding: 14px 10px 0; }
+.line-track { position: relative; height: 6px; }
+.line-seg { position: absolute; top: 0; height: 6px; background: #2b3d48; border-right: 2px solid #101e28; transition: background 0.8s; }
+.line-seg.lit { background: var(--cyan); }
+.line-stop {
+  position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #101e28; border: 2px solid var(--muted);
+}
+.line-train {
+  position: absolute; top: 50%; width: 26px; height: 14px; border-radius: 7px 7px 3px 3px; transform: translate(-50%, -110%);
+  background: var(--amber); border: 2px solid #261800; transition: left 1.6s ease-in-out;
+}
+.line-names { display: flex; margin-top: 8px; font-size: 0.75rem; color: var(--muted); }
+.line-names span { flex: 1; text-align: right; }
+.line-names span { transform: translateX(1.6em); }
+.line-names span:last-child { transform: translateX(0.6em); }
+.line-status { margin-top: 6px; font-size: 0.85rem; color: var(--ink); text-align: left; }
+#overview-story {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(940px, calc(100vw - 24px));
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 12px 20px; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) { .line-seg, .line-train { transition: none; } }
+
 /* 站點圖：汐環剖面地圖 */
 #station {
   position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 20px;
@@ -180,6 +231,19 @@ kbd {
 }
 #overview-bar[hidden] { display: none; }
 body.overview #labels .label:not(.ov) { display: none !important; }
-body.overview #repair, body.overview .objective { display: none; }
+body.overview #repair, body.overview .objective, body.overview .keys { display: none; }
 .label.ov { font-size: 0.8rem; }
 .label.ov.current { color: var(--amber, #ffb84d); border-color: #ffb84d; }
+
+/* 窄螢幕：標題和按鈕分兩行，對講機接在下面，總覽的故事欄改成上下排 */
+@media (max-width: 760px) {
+  .top { flex-direction: column; gap: 8px; padding: 12px; }
+  .top-right { gap: 6px; white-space: nowrap; }
+  .top-right button, .top-right .chip { padding: 6px 9px; font-size: 0.82rem; }
+  #level { min-width: 0; max-width: 40vw; }
+  #overview-bar { top: 112px; width: calc(100vw - 24px); }
+  #overview-bar button { flex: none; }
+  #radio { top: 112px; left: 12px; width: calc(100vw - 24px); }
+  #overview-story { grid-template-columns: 1fr; gap: 10px; }
+  .done-card { padding: 16px; }
+}
