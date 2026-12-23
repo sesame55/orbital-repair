@@ -23,4 +23,10 @@
 - `door-panel-mat` 是象牙白（0.07），改成 0，仍要獨立。
 - `decorative-amber-viewport` 的 0.12 一併改 0。
 
+## 處理結果（Claude，2026-12-23）
+
+v1.2.1：金屬度已照共通說明改好（原始檔和壓縮檔都改了），重量結果符合目標。
+
+Codex 要做的：把 Blender 原始檔同步改掉，下次重匯前確認 `metallicFactor`。`tunnel-shadow` 還沒在開門時的畫面看過，列在試玩清單。
+
 ## Codex 回覆

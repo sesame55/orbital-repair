@@ -1,6 +1,6 @@
 # 026 背景房間與佈景（機房、服務艙、電池櫃）
 
-- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/026-station-backdrops-r1.md)）；已整合（機房、服務艙等背景房間，待試玩確認）
+- 狀態：需修改（只剩發電機端蓋的材質要確認，見 [第 1 輪回饋](../feedback/026-station-backdrops-r1.md)；金屬度已修正）；已整合（機房、服務艙等背景房間，待試玩確認）
 - 檔案：`models-src/station-backdrops.glb`（原始檔；遊戲用的壓縮版 `assets/models/station-backdrops.glb` 由 Claude 產生）
 - 對應關卡：連續關卡的背景房間（機房、服務艙）和 1-4 的佈景，見 `docs/handoff/station-layout.md`
 
@@ -98,3 +98,4 @@
 | --- | --- | --- |
 | 2026-12-13 | v0.2 | 硬表面版 `models-src/station-backdrops.glb`，5 個根節點，128,376 三角面，貼圖 512 × 512，螢幕 256 × 256，全組外框 7.940 × 2.780 × 2.181 m。發電機深度 1.503 m。已於 Blender 重匯，待遊戲整合。 |
 | 2026-12-13 | v0.2 壓縮 | Claude：壓縮成 `assets/models/station-backdrops.glb`（4.11 MB）。還沒有關卡用到，等連續場景再放進遊戲。 |
+| 2026-12-23 | v0.2.1 金屬度 | Claude：直接改 GLB 的 `metallicFactor`（石墨 0.22，油漆和燈 0），重新壓縮。網格、貼圖、節點和前一版完全相同。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |

@@ -1,6 +1,6 @@
 # 025 外壁線束、接線盒、燈號盤與燈號
 
-- 狀態：需修改（金屬度，見 [第 1 輪回饋](../feedback/025-wall-harness-r1.md)）；已整合（3-4，待試玩確認）
+- 狀態：已整合（3-4，待試玩確認）；金屬度 v0.2.1 已修正（[第 1 輪回饋](../feedback/025-wall-harness-r1.md)）
 - 檔案：`models-src/wall-harness.glb`（原始檔；遊戲用的壓縮版 `assets/models/wall-harness.glb` 由 Claude 產生）
 - 對應關卡：3-4 外壁線束（第 3 區 外壁的最後一關）
 
@@ -85,3 +85,4 @@
 | --- | --- | --- |
 | 2026-12-13 | v0.2 | 硬表面版 `models-src/wall-harness.glb`，5 個根節點，35,044 三角面，貼圖 512 × 512，全組外框 6.030 × 1.600 × 0.487 m。已於 Blender 重匯，待遊戲整合。 |
 | 2026-12-13 | v0.2 整合 | Claude：壓縮成 `assets/models/wall-harness.glb`（2.13 MB），節點齊全，已接上 3-4，不再用占位模型。 |
+| 2026-12-23 | v0.2.1 金屬度 | Claude：直接改 GLB 的 `metallicFactor`（石墨 0.22，油漆和燈 0），重新壓縮。網格、貼圖、節點和前一版完全相同。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |

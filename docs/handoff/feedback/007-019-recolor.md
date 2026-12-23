@@ -50,7 +50,7 @@
 
 ## 材質從 023 拿，不要從 001–006 拿
 
-請用 `models-src/station-shell.glb`（023）的 `shell-*` 整組貼圖（baseColor、normal、ORM）。001–006 v1.2 的顏色對，但**金屬度超標**：`machined-dark` 是 0.79（目標 0–0.3）、`machined-paint` 是 0.65（目標 0），油漆在遊戲燈光下會發黑（另有[金屬度回饋](metalness-001-006-024-026.md)）。023 是 0.22 和 0。
+請用 `models-src/station-shell.glb`（023）的 `shell-*` 整組貼圖（baseColor、normal、ORM）。001–006 v1.2 的顏色對，但**金屬度超標**：`machined-dark` 是 0.79（目標 0–0.3）、`machined-paint` 是 0.65（目標 0），油漆在遊戲燈光下會發黑（GLB 已在 v1.2.1 [修正](metalness-001-006-024-026.md)，但 Blender 原始檔可能還是舊值）。023 是 0.22 和 0。
 
 貼圖換過去後，檢查刮痕和掉漆的大小在小零件上合不合比例，需要時調整 UV 縮放。
 

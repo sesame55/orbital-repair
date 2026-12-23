@@ -22,4 +22,10 @@
 - `generator-brass-endbell` 現在用的是藍灰，但規格寫「端蓋黃銅」。請確認要不要換成 `machined-brass`；換的話不用管金屬度。
 - 銅線圈 `copper-winding`（30.2%，金屬度 0.96）是對的，不動。
 
+## 處理結果（Claude，2026-12-23）
+
+v0.2.1：金屬度已照共通說明改好（原始檔和壓縮檔都改了），重量結果符合目標。
+
+Codex 要做的：把 Blender 原始檔同步改掉，下次重匯前確認 `metallicFactor`。另外請確認 `generator-brass-endbell` 要不要換成黃銅，這一項還沒改。
+
 ## Codex 回覆

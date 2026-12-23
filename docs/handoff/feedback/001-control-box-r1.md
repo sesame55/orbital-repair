@@ -21,4 +21,10 @@
 
 - `lamp-left-mat`、`lamp-right-mat` 仍要各自獨立。
 
+## 處理結果（Claude，2026-12-23）
+
+v1.2.1：金屬度已照共通說明改好（原始檔和壓縮檔都改了），重量結果符合目標。
+
+Codex 要做的：把 Blender 原始檔同步改掉，下次重匯前確認 `metallicFactor`。
+
 ## Codex 回覆
