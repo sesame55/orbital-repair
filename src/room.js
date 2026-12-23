@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { box, mat, ownMaterials, setLight } from './models.js';
 import { backdropColor, contactShadow } from './backdrop.js';
+import { instancesOf, place, segs } from './instancing.js';
+import { hasKit, kitDecor, kitGrates, kitLamps, kitPipes, kitProps } from './envKit.js';
 
 // ---------- 030 房間結構模型 ----------
 // 模型載好後，後牆、舷窗、地板、維修溝、護欄、窗外軌道和列車改用模型的段拼起來（重複的段用 instancing 畫）；
@@ -37,41 +39,8 @@ export function setRoomStructure(asset) {
   structure = root;
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
-const tmpM = new THREE.Matrix4();
-/** 一段模型放在哪裡：位置、繞 Y 轉、沿各軸縮放。 */
-const place = (x, y, z, { ry = 0, sx = 1, sy = 1, sz = 1 } = {}) =>
-  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(sx, sy, sz));
-
-/** 把 x0 到 x1 切成約 1 m 的段：[{ x: 左端, w: 寬 }]，每段一樣寬（0.75 到 1.25 m 之間）。 */
-function segs(x0, x1) {
-  const n = Math.max(1, Math.round(x1 - x0));
-  const w = (x1 - x0) / n;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * w, w }));
-}
-
-/**
- * 模型節點照 list（每段的擺放矩陣）畫很多份：節點底下每個網格各一個 InstancedMesh，共用幾何和材質。
- * cast：要不要投影子（地板、地板下的結構、溝底、窗外軌道投的影子看不到，關掉省一次陰影繪製）。
- */
-function instances(name, list, { cast = true } = {}) {
-  const g = new THREE.Group();
-  const node = structure?.getObjectByName(name);
-  if (!node || !list.length) return g;
-  node.updateWorldMatrix(true, true);
-  const inv = node.matrixWorld.clone().invert();
-  node.traverse((o) => {
-    if (!o.isMesh) return;
-    const rel = inv.clone().multiply(o.matrixWorld);
-    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
-    list.forEach((m, i) => im.setMatrixAt(i, tmpM.multiplyMatrices(m, rel)));
-    im.castShadow = cast;
-    im.receiveShadow = true;
-    im.computeBoundingSphere();
-    g.add(im);
-  });
-  return g;
-}
+/** 房間結構的某一段照 list 畫很多份。 */
+const instances = (name, list, opts) => instancesOf(structure?.getObjectByName(name), list, opts);
 
 // ---------- 程式產生的舊化貼圖（固定亂數種子，每次看起來一樣） ----------
 
@@ -347,7 +316,7 @@ function bakeDaylight(geo, sunDir, { night = 0.03, day = 0.85 } = {}) {
  * - window：[x0, x1] 舷窗範圍；mullions：窗柱 x（不給就平均分）
  * - hole：{ x, w, h } 後牆開口（艙門、閘門），門框由各關的模型補上
  * - rails、props：護欄線段與貨箱（同時也是各關 layout 的碰撞資料）
- * - lamps：[[x, y]] 牆燈；lights：[[x, z]] 暖色點光；grates：[[x, z]] 排水格柵
+ * - decor：牆上的掛件（envKit.js 的 kitDecor）；lamps：[[x, y]] 牆燈；lights：[[x, z]] 暖色點光；grates：[[x, z]] 排水格柵
  * 回傳的 setGuide(points) 在地上畫青色導引虛線（points：[[x, z]]，null 收起來），
  * 各關每格呼叫 update(time) 讓虛線往目標流動。
  */
@@ -486,7 +455,9 @@ export function buildRoom(scene, opts) {
   }
 
   // 地板排水格柵
-  for (const [x, z] of opts.grates ?? []) world.add(grate(x, z, darkSteel));
+  const kit = hasKit(); // 010 的模型（沒載到就用程式畫的）
+  if (kit) world.add(kitGrates(opts.grates ?? []));
+  else for (const [x, z] of opts.grates ?? []) world.add(grate(x, z, darkSteel));
 
   // ---- 後牆：舷窗範圍只有上下兩段牆，開口範圍只有上方的牆，其他是整面牆 ----
   // 後牆、舷窗、牆上的管線和燈、天花樑放在 ctx.backWall 群組（外壁甲板由站體換成護欄、氣密艙、設備牆）
@@ -575,26 +546,35 @@ export function buildRoom(scene, opts) {
     if (dz != null) side.add(sideDoor(x, dz, darkSteel, steel, hazard));
   }
 
-  // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地
-  const pipeY = 2.6, pipeZ = z + 0.28;
-  back.add(cylinderAlongX(0.075, winR - winL - 0.4, copper, (winL + winR) / 2 - 0.1, pipeY, pipeZ));
-  back.add(cylinderAlongX(0.05, winR - winL - 0.4, steel, (winL + winR) / 2 - 0.1, pipeY + 0.2, pipeZ - 0.02));
-  for (const x of [winL + 0.35, winR - 0.55]) {
-    back.add(cylinderY(0.075, pipeY, copper, x, pipeY / 2, pipeZ));
-    back.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), copper).translateX(x).translateY(pipeY).translateZ(pipeZ));
-    back.add(box(0.26, 0.12, 0.2, darkSteel, x, 0.06, pipeZ));
-  }
-  for (let x = winL + 1.0; x < winR - 0.5; x += 1.3) back.add(box(0.06, 0.34, 0.1, darkSteel, x, pipeY + 0.08, pipeZ - 0.06));
-  // 壓力錶
-  back.add(gauge(winR - 0.55, 1.45, pipeZ + 0.02));
+  // 牆上的管線、掛件和牆燈（外壁甲板的後牆由站體換掉，不放）
+  if (kit) {
+    if (!ctx.outside) {
+      const inTrench = (x) => trench && Math.abs(x - tx) < trench.halfWidth;
+      back.add(kitPipes(winL, winR, room.wallZ, (x) => (inTrench(x) ? -trench.depth : 0)));
+      back.add(kitLamps(opts.lamps ?? [], room.wallZ), kitDecor(opts.decor ?? {}, room.wallZ));
+    }
+  } else {
+    // 牆上的銅管：沿舷窗上方走，在兩端彎下去接地
+    const pipeY = 2.6, pipeZ = z + 0.28;
+    back.add(cylinderAlongX(0.075, winR - winL - 0.4, copper, (winL + winR) / 2 - 0.1, pipeY, pipeZ));
+    back.add(cylinderAlongX(0.05, winR - winL - 0.4, steel, (winL + winR) / 2 - 0.1, pipeY + 0.2, pipeZ - 0.02));
+    for (const x of [winL + 0.35, winR - 0.55]) {
+      back.add(cylinderY(0.075, pipeY, copper, x, pipeY / 2, pipeZ));
+      back.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), copper).translateX(x).translateY(pipeY).translateZ(pipeZ));
+      back.add(box(0.26, 0.12, 0.2, darkSteel, x, 0.06, pipeZ));
+    }
+    for (let x = winL + 1.0; x < winR - 0.5; x += 1.3) back.add(box(0.06, 0.34, 0.1, darkSteel, x, pipeY + 0.08, pipeZ - 0.06));
+    // 壓力錶
+    back.add(gauge(winR - 0.55, 1.45, pipeZ + 0.02));
 
-  // 牆燈：橘黃暖光燈箱，旁邊打點光
-  for (const [x, y] of opts.lamps ?? []) {
-    const lamp = new THREE.Group();
-    lamp.add(box(0.36, 0.2, 0.08, darkSteel, 0, 0, 0));
-    lamp.add(box(0.28, 0.12, 0.05, warm(), 0, 0, 0.05));
-    lamp.position.set(x, y, z + 0.2);
-    back.add(lamp);
+    // 牆燈：橘黃暖光燈箱，旁邊打點光
+    for (const [x, y] of opts.lamps ?? []) {
+      const lamp = new THREE.Group();
+      lamp.add(box(0.36, 0.2, 0.08, darkSteel, 0, 0, 0));
+      lamp.add(box(0.28, 0.12, 0.05, warm(), 0, 0, 0.05));
+      lamp.position.set(x, y, z + 0.2);
+      back.add(lamp);
+    }
   }
   for (const [x, zz] of ctx.backdrop ? [] : opts.lights ?? []) {
     // 環境光已壓低，靠這幾盞點光在牆燈下打出暖色光區（鄰房佈景不打，免得燈太多）
@@ -626,12 +606,13 @@ export function buildRoom(scene, opts) {
     for (const r of rails) world.add(railing(r, gold, darkSteel));
   }
 
-  // 雜物：鋼製貨箱
-  for (const p of props) world.add(crate(p, steel, darkSteel, hazard));
+  // 雜物：貨箱、油桶、工具
+  if (kit) world.add(kitProps(props));
+  else for (const p of props) world.add(crate(p, steel, darkSteel, hazard));
 
   // 接觸陰影：設備（footprints）、貨箱、牆腳；維修溝和地板開口上不畫。外壁甲板的牆由站體程式蓋，陰影也在那邊加
   const gaps = [floorHole, trench && { x0: tx - trench.halfWidth, x1: tx + trench.halfWidth, z0: -depth, z1: depth }].filter(Boolean);
-  for (const f of [...(opts.footprints ?? []), ...props]) world.add(contactShadow({ ...f, gaps }));
+  for (const f of [...(opts.footprints ?? []), ...props.map((p) => (p.kind === 'work-lamp' ? { ...p, strength: 0.25 } : p))]) world.add(contactShadow({ ...f, gaps }));
   if (!ctx.outside) {
     world.add(contactShadow({ z: room.wallZ - 0.1, halfX: room.halfWidth, halfZ: 0.1, soft: 0.8, strength: 0.5, gaps }));
     for (const s of [-1, 1]) world.add(contactShadow({ x: s * room.halfWidth, halfX: 0.05, halfZ: 3.0, soft: 0.6, strength: 0.5, gaps }));

@@ -18,7 +18,7 @@ export const GUIDE_UNIT = [[START.x + 0.6, START.z - 0.1], [-0.5, 0.6], [UNIT.x,
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
   { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45 },
+  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45, kind: 'barrel' },
 ];
 
 /** 定點：機器人站在 (x, z)、面向 (faceX, faceZ) 時可以按 E／Q。 */
@@ -55,3 +55,6 @@ export function walkable(x, z) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
 export const FOOTPRINTS = [COOLER, UNIT];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。 */
+export const DECOR = { tray: [-2.2, 5.8, 2.62], items: [['gauge-panel', 1.75, 1.45], ['breaker-box', 3.3, 1.2], ['warning-sign', 5.0, 1.45]] };

@@ -24,8 +24,9 @@ const AMBER = new THREE.Color('#ffb84d');
 const DECOR = {
   machine: {
     window: [2.4, 5.4],
-    props: [{ x: 4.6, z: 2.3, halfX: 0.4, halfZ: 0.32, h: 0.55 }],
+    props: [{ x: 4.6, z: 2.3, halfX: 0.4, halfZ: 0.32, h: 0.55, kind: 'crate-large', top: 'toolbox' }],
     lamps: [[-4.6, 2.3], [-0.8, 2.3], [3.9, 2.0]],
+    decor: { tray: [-5.8, 2.2, 2.62], items: [['gauge-panel', -4.6, 1.3], ['breaker-box', 1.7, 1.2]] },
     place: [['generator', -0.8, 0, -2.14]],
   },
   // 外壁欄 4–6（031）：主艙艙頂右端接步橋、轉軌站艙頂、艙頂艙口。外壁沒有後牆，由站體換成護欄、散熱鰭片
@@ -36,6 +37,7 @@ const DECOR = {
     window: [2.8, 5.4],
     props: [{ x: -4.7, z: -2.2, halfX: 0.35, halfZ: 0.3, h: 0.5 }, { x: -4.6, z: 2.3, halfX: 0.4, halfZ: 0.3, h: 0.6 }],
     lamps: [[-4.6, 2.3], [-2.4, 2.3], [1.6, 2.3], [4.1, 2.0]],
+    decor: { tray: [-5.8, 2.6, 2.62], items: [['breaker-box', -4.6, 1.2], ['warning-sign', -0.4, 1.5]] },
     place: [['service-door', -2.4, 0, -2.79], ['charger-kiosk', 1.6, 0, -2.67], ['charge-pad', 1.6, 0.06, -1.3]],
   },
 };
@@ -639,7 +641,7 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
   /** 背景房間：外殼加上 026 的佈景。 */
   function buildDecor(id, holder) {
     const d = DECOR[id];
-    const room = buildRoom(holder, { room: ROOM, window: d.window, rails: RAILS, props: d.props, lamps: d.lamps });
+    const room = buildRoom(holder, { room: ROOM, window: d.window, rails: RAILS, props: d.props, lamps: d.lamps, decor: d.decor });
     const src = assets['station-backdrops']?.root;
     const parts = {};
     for (const [name, x, y, z] of d.place) {

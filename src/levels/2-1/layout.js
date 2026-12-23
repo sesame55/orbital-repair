@@ -26,7 +26,7 @@ export const GUIDE_CONSOLE = [[START.x + 0.5, START.z - 0.2], [CONSOLE.x - 0.6, 
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
   { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45 },
+  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45, kind: 'barrel' },
 ];
 
 /** 定點：機器人站在 (x, z)、面向 (faceX, faceZ) 時可以按 E。平台格位和推車格位同一套距離。 */
@@ -96,3 +96,6 @@ export function carryClear(x, z, heading) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；升降平台會升走，不加）。 */
 export const FOOTPRINTS = [CONSOLE, CW_CART];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。升降架擋住中間；不放錶板，免得和負載表混淆。 */
+export const DECOR = { items: [['breaker-box', -2.6, 1.15], ['vent-grille', 3.5, 1.3], ['warning-sign', 5.4, 1.45]] };

@@ -26,7 +26,7 @@ export const WINDOW = [-5.4, -3.4];
 export const GUIDE_CONSOLE = [[START.x + 0.6, START.z - 0.1], [1.2, 1.5], [CONSOLE.x, CONSOLE.z + 1.0]];
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
-  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
+  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62, top: 'cable-coil' },
   { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45 },
 ];
 
@@ -73,3 +73,6 @@ export function walkable(x, z) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
 export const FOOTPRINTS = [{ ...ARM, round: 0.35, soft: 0.5, strength: 0.7 }, PICKUP, ...BINS, PANEL, CONSOLE];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。不放錶板，免得和校準盤混淆。 */
+export const DECOR = { tray: [-3.2, 5.8, 2.62], items: [['breaker-box', -2.7, 1.2], ['warning-sign', -2.0, 1.5], ['vent-grille', 5.1, 1.3]] };

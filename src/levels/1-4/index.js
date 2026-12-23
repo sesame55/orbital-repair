@@ -5,7 +5,7 @@ import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
   ROOM, TRENCH, START, SWITCHBOX, CHARGE_CART, LIFT, FLOOR_HOLE, SIDE_DOOR, EXIT, WINDOW, RAILS, PROPS, GUIDE_BOX, GUIDE_EXIT,
-  SPOTS, FOOTPRINTS, walkable, carryClear, near, nearestSpot, zoneAt, onDeck,
+  SPOTS, FOOTPRINTS, DECOR, walkable, carryClear, near, nearestSpot, zoneAt, onDeck,
 } from './layout.js';
 
 const DURATION = { take: { bay: 1.3, cart: 1.0 }, put: { bay: 1.3, cart: 1.0 } };
@@ -27,6 +27,7 @@ export default {
     const room = buildRoom(scene, {
       room: ROOM,
       footprints: FOOTPRINTS,
+      decor: DECOR,
       trench: TRENCH,
       floorHole: FLOOR_HOLE,
       window: WINDOW,

@@ -4,7 +4,7 @@ import * as G from './state.js';
 import { createLevel, RUN_TIME } from './scene.js';
 import {
   ROOM, START, ARM, PANEL, CONSOLE, WINDOW, RAILS, PROPS, GUIDE_CONSOLE,
-  SPOTS, FOOTPRINTS, walkable, nearestSpot, zoneAt, polar, JUNCTION_DEG,
+  SPOTS, FOOTPRINTS, DECOR, walkable, nearestSpot, zoneAt, polar, JUNCTION_DEG,
 } from './layout.js';
 
 const TIMED = {
@@ -30,6 +30,7 @@ export default {
     const room = buildRoom(scene, {
       room: ROOM,
       footprints: FOOTPRINTS,
+      decor: DECOR,
       window: WINDOW,
       rails: RAILS,
       props: PROPS,

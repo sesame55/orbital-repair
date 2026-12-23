@@ -33,7 +33,7 @@ export const EXIT = { x: LIFT.x, z: LIFT.z + 1.15 };
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
   { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45 },
+  { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45, kind: 'barrel' },
 ];
 
 /**
@@ -124,3 +124,6 @@ export function near(pos, target, radius) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；升降平台會升走，不加）。 */
 export const FOOTPRINTS = [CONSOLE, WORK_CART, PARTS_CART];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。 */
+export const DECOR = { tray: [-2.2, 1.3, 2.62], items: [['breaker-box', 0.3, 1.2], ['warning-sign', 1.0, 1.5]] };

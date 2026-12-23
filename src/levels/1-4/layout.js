@@ -143,3 +143,6 @@ export function near(pos, target, radius) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；升降平台會升走，不加）。 */
 export const FOOTPRINTS = [SWITCHBOX, CHARGE_CART];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。 */
+export const DECOR = { items: [['warning-sign', 1.75, 1.45], ['gauge-panel', 2.75, 1.3]] };

@@ -62,3 +62,6 @@ export function walkable(x, z) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
 export const FOOTPRINTS = [UNIT, CONSOLE, LEVER];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。轉子擋住大半面牆。 */
+export const DECOR = { items: [['warning-sign', -3.35, 2.15], ['warning-sign', 3.35, 2.15]] };

@@ -24,7 +24,7 @@ export const RAILS = [-1, 1].flatMap((s) => [
 ]);
 // 擺設的貨箱（擋路，也擋手上的線圈）
 export const PROPS = [
-  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
+  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62, top: 'toolbox' },
   { x: -5.3, z: 2.4, halfX: 0.32, halfZ: 0.3, h: 0.5 },
 ];
 const RAIL_HALF = 0.05;

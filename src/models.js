@@ -39,6 +39,7 @@ export const MODEL_NODES = {
   'station-shell': ['side-wall', 'side-wall-door', 'door-a', 'door-b', 'door-lamp', 'hull-end', 'hull-edge', 'hull-edge-roof'],
   'outer-deck': ['airlock-hut', 'hut-lamp', 'deck-rail', 'deck-lamp-post', 'post-lamp', 'deck-mast'],
   'room-structure': ['back-wall-1m', 'back-wall-header-1m', 'window-sill-1m', 'window-head-1m', 'window-mullion', 'floor-tile', 'floor-slab-1m', 'trench-wall-1m', 'trench-edge-1m', 'trench-light', 'trench-floor-1m', 'trench-guide', 'rail-1m', 'rail-post-end', 'track-6m', 'maglev-car', 'car-windows', 'car-headlight'],
+  'env-kit': ['pipe-run-1m', 'pipe-elbow-down', 'pipe-riser-1m', 'pipe-floor-flange', 'cable-tray-1m', 'breaker-box', 'gauge-panel', 'vent-grille', 'wall-lamp', 'warning-sign', 'crate-large', 'crate-small', 'wood-crate', 'barrel', 'toolbox', 'cable-coil', 'work-lamp', 'floor-grate'],
   'catwalk-roof': ['catwalk-bridge', 'bridge-lamp', 'bridge-head', 'head-sign', 'head-lamp', 'roof-radiator', 'signal-mast', 'mast-beacon'],
   'station-backdrops': ['generator', 'generator-rotor', 'generator-lamp', 'charge-pad', 'pad-lamp', 'charger-kiosk', 'charger-screen', 'service-door', 'service-door-lamp', 'battery-cabinet', 'cabinet-lamp'],
 };
@@ -73,6 +74,7 @@ const PLACEHOLDERS = {
   'station-shell': () => new THREE.Group(), // 沒有外殼模型時，房間保留程式畫的低側牆
   'outer-deck': () => new THREE.Group(), // 沒有外壁甲板模型時，外壁房間保留原本的後牆
   'room-structure': () => new THREE.Group(), // 沒有房間結構模型時，房間用程式畫的（src/room.js）
+  'env-kit': () => new THREE.Group(), // 沒有環境套件時，管線、牆燈、貨箱、格柵用程式畫的（src/room.js）
   'catwalk-roof': () => new THREE.Group(), // 沒有步橋模型時，步橋、門架、散熱鰭片、桅杆用程式畫的
 };
 

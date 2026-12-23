@@ -26,7 +26,7 @@ export const WINDOW = [-4.6, -0.8];
 export const GUIDE_CONSOLE = [[START.x + 0.6, START.z - 0.2], [1.6, 0.4], [CONSOLE.x, CONSOLE.z + 1.1]];
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
-  { x: 5.0, z: 2.25, halfX: 0.42, halfZ: 0.36, h: 0.62 },
+  { x: 5.0, z: 2.25, halfX: 0.42, halfZ: 0.36, h: 0.62, top: 'toolbox' },
   { x: -5.0, z: 2.3, halfX: 0.3, halfZ: 0.28, h: 0.45 },
 ];
 

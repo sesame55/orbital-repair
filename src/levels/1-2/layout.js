@@ -26,7 +26,7 @@ export const GUIDE_EXIT = [[0.4, 0.5], [GATE.x, -0.5], [EXIT.x, EXIT.z + 0.4]];
 // 護欄：月台前緣
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
-  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62 },
+  { x: 5.25, z: 2.3, halfX: 0.42, halfZ: 0.36, h: 0.62, top: 'cable-coil' },
   { x: 4.45, z: 2.42, halfX: 0.3, halfZ: 0.28, h: 0.45 },
 ];
 
@@ -111,3 +111,6 @@ export function near(pos, target, radius) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
 export const FOOTPRINTS = [CABINET, MOTOR, SWITCH, SPARE_CART, BIN_CART];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。右邊的線槽、配電櫃是謎題，不放配電箱和線槽，免得混在一起。 */
+export const DECOR = { items: [['warning-sign', -4.0, 1.45]] };

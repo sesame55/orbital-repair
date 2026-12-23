@@ -10,6 +10,7 @@ import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 import { ROOM_MODEL, setRoomStructure } from './room.js';
+import { ENV_KIT, setEnvKit } from './envKit.js';
 import { quietAsset } from './backdrop.js';
 
 const $ = (id) => document.getElementById(id);
@@ -763,10 +764,11 @@ async function loadModels(def) {
 
 const pendingModels = {};
 async function loadModelNames(names) {
-  // 每間房都要房間結構（030）；同一個模型同時被要兩次（鄰房和下一關）時只載一次
-  const all = [...new Set([...names, ROOM_MODEL])];
+  // 每間房都要房間結構（030）和環境套件（010）；同一個模型同時被要兩次（鄰房和下一關）時只載一次
+  const all = [...new Set([...names, ROOM_MODEL, ENV_KIT])];
   await Promise.all(all.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = quietAsset(n, m))))));
   setRoomStructure(assets[ROOM_MODEL]);
+  setEnvKit(assets[ENV_KIT]);
 }
 
 // ---------- 每一格 ----------

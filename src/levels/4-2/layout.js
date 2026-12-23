@@ -23,8 +23,8 @@ export const WINDOW = [-4.6, -0.8];
 export const GUIDE_CONSOLE = [[START.x + 0.6, START.z - 0.2], [1.5, 0.6], [CONSOLE.x, CONSOLE.z + 1.1]];
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
-  { x: 5.0, z: 2.25, halfX: 0.42, halfZ: 0.36, h: 0.62 },
-  { x: -5.0, z: 2.3, halfX: 0.3, halfZ: 0.28, h: 0.45 },
+  { x: 5.0, z: 2.25, halfX: 0.42, halfZ: 0.36, h: 0.62, top: 'toolbox' },
+  { x: -5.0, z: 2.3, halfX: 0.3, halfZ: 0.28, h: 0.45, kind: 'barrel' },
 ];
 
 /** 定點：機器人站在 (x, z)、面向 (faceX, faceZ) 時可以按 E／Q。全部面向後牆。 */
@@ -95,3 +95,6 @@ export function carryClear(x, z, heading) {
 
 /** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
 export const FOOTPRINTS = [PACK, RACK, BIN, CONSOLE];
+
+/** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。 */
+export const DECOR = { tray: [-0.6, 5.8, 2.62], items: [['breaker-box', 0.2, 1.25], ['gauge-panel', 2.9, 1.4], ['warning-sign', 5.6, 1.4]] };

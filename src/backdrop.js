@@ -1,5 +1,5 @@
 // 背景收斂：把房間的牆、護欄、殼邊壓暗，拿掉牆腳的黃黑斜紋，讓設備從背景跳出來；再替設備加貼地的接觸陰影。
-// 只改房間結構（030）、外殼（023）、外壁甲板（027）、步橋和艙頂（031）的材質，設備不動。
+// 只改房間結構（030）、外殼（023）、外壁甲板（027）、步橋和艙頂（031）、環境套件（010）的材質，設備不動。
 import * as THREE from 'three';
 
 // 材質名稱 → 顏色要乘多少（線性空間）；'plain' 是拿掉貼圖花紋，換成石墨色
@@ -7,6 +7,13 @@ const WALL = { 'shell-ivory': [0.12, 0.15, 0.18], 'shell-paint': [0.5, 0.54, 0.5
 const TRIM = { 'shell-ivory': [0.2, 0.24, 0.28], 'shell-red': [0.2, 0.2, 0.2], 'shell-copper': [0.12, 0.12, 0.12], 'shell-yellow': 'plain' };
 // 真的危險邊緣旁邊的外殼：顏色壓暗，黃黑斜紋留著
 const EDGE = { ...TRIM, 'shell-yellow': null };
+// 環境套件（010）：全是裝飾，壓到和牆差不多，不和可操作的設備搶。模型還是舊配色，倍率是照舊色算到目標色；
+// 之後照回饋改成 shell-* 材質時，自動改用 WALL、TRIM 的倍率
+const KIT = {
+  ...TRIM, graphite: [0.32, 0.37, 0.47], 'teal-enamel': [0.65, 0.4, 0.43], 'bare-steel': [0.24, 0.24, 0.27], 'bare-copper': [0.13, 0.22, 0.4],
+  'bare-brass': [0.15, 0.18, 0.4], 'oxide-red-paint': [0.5, 0.6, 0.7], 'engineering-yellow': [0.17, 0.18, 0.35], 'ivory-ceramic': [0.44, 0.49, 0.58], 'weathered-wood': [0.32, 0.36, 0.42],
+};
+const KIT_CRATE = { ...KIT, 'teal-enamel': [0.83, 0.51, 0.58], graphite: [1.28, 1.35, 1.42] }; // 地上的箱子、油桶：藍灰，比牆亮一點
 const PLAIN = '#2b333c';
 // 維修溝邊（trench-edge-1m）不在表裡、樓板開口（deck-slab-*）用 EDGE：是真的危險邊緣，斜紋保留
 const RULES = {
@@ -17,6 +24,12 @@ const RULES = {
   'station-shell': { 'side-wall': WALL, 'side-wall-door': WALL, 'hull-end': WALL, 'hull-edge': TRIM, 'hull-edge-roof': TRIM, 'deck-slab-lift': EDGE },
   'outer-deck': { 'airlock-hut': WALL, 'equipment-wall': TRIM, 'deck-rail': TRIM },
   'catwalk-roof': { 'roof-radiator': TRIM, 'catwalk-bridge': TRIM, 'bridge-head': TRIM },
+  // 小節點寫前面：先處理過的就不再套外層的規則
+  'env-kit': {
+    'large-shell': KIT_CRATE, 'large-lid': KIT_CRATE, 'small-shell': KIT_CRATE, 'small-lid': KIT_CRATE, 'drum-steel': KIT_CRATE,
+    ...Object.fromEntries(['pipe-run-1m', 'pipe-elbow-down', 'pipe-riser-1m', 'pipe-floor-flange', 'cable-tray-1m', 'breaker-box', 'gauge-panel', 'vent-grille', 'wall-lamp', 'warning-sign',
+      'crate-large', 'crate-small', 'wood-crate', 'barrel', 'toolbox', 'cable-coil', 'work-lamp', 'floor-grate'].map((n) => [n, KIT])),
+  },
 };
 
 // 開發時網址加 ?look=off 可以看收斂之前的樣子（對照用）；打包後一律收斂
@@ -26,7 +39,9 @@ const OFF = !!import.meta.env?.DEV && new URL(location.href).searchParams.get('l
 export function quietAsset(name, asset) {
   if (OFF || asset.source !== 'glb') return asset;
   const made = new Map(); // `${原材質}:${規則}` → 壓暗的材質
+  const done = new Set();
   const mute = (m, rules) => {
+    if (done.has(m)) return m;
     const rule = rules[m.name];
     if (!rule) return m;
     const key = `${m.uuid}:${rule}`;
@@ -37,6 +52,7 @@ export function quietAsset(name, asset) {
         c.color.set(PLAIN);
       } else c.color.multiply(new THREE.Color(...rule));
       made.set(key, c);
+      done.add(c);
     }
     return made.get(key);
   };
