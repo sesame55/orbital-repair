@@ -124,13 +124,15 @@ kbd {
 .done-buttons { display: flex; gap: 10px; justify-content: center; }
 
 /* 主線故事：對講機、開場、調度紀錄、首班車線路圖 */
-.radio-name { display: block; color: #7db4ff; font-size: 0.75rem; letter-spacing: 0.08em; margin-bottom: 3px; }
+[data-by='紫-08'] { --who: #b794ff; --who-bar: #8c62e0; --who-bg: #221c3d; }
+[data-by='橘-12'] { --who: #ffa468; --who-bar: #e2742f; --who-bg: #35201a; }
+.radio-name { display: block; color: var(--who, #7db4ff); font-size: 0.75rem; letter-spacing: 0.08em; margin-bottom: 3px; }
 #radio {
   position: fixed; top: 96px; left: 22px; z-index: 4; width: min(360px, calc(100vw - 44px)); padding: 10px 14px;
-  background: var(--panel); border: 1px solid #44648f; border-left: 4px solid #4d8fe8; line-height: 1.55;
+  background: var(--panel); border: 1px solid #44648f; border-left: 4px solid var(--who-bar, #4d8fe8); line-height: 1.55;
 }
 blockquote {
-  margin: 0; padding: 8px 14px; text-align: left; line-height: 1.55; background: #13263c; border-left: 4px solid #4d8fe8; border-radius: 6px;
+  margin: 0; padding: 8px 14px; text-align: left; line-height: 1.55; background: var(--who-bg, #13263c); border-left: 4px solid var(--who-bar, #4d8fe8); border-radius: 6px;
 }
 #intro {
   position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 20px;
@@ -169,9 +171,14 @@ body.overview #done { display: none; }
 .line-names span:last-child { transform: translateX(0.6em); }
 .line-status { margin-top: 6px; font-size: 0.85rem; color: var(--ink); text-align: left; }
 #overview-story {
-  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(940px, calc(100vw - 24px));
-  display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 12px 20px; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(1040px, calc(100vw - 24px));
+  display: grid; gap: 8px; padding: 10px 20px; max-height: 34vh; overflow: auto; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
 }
+/* 紀錄會越來越多：分兩欄，放不下就捲動，不往上蓋住站體 */
+#overview-story .line { padding-top: 12px; }
+#overview-records { font-size: 0.8rem; }
+#overview-records ol { columns: 2; column-gap: 28px; }
+#overview-records li { break-inside: avoid; }
 @media (prefers-reduced-motion: reduce) { .line-seg, .line-train { transition: none; } }
 
 /* 站點圖：汐環剖面地圖 */
@@ -244,6 +251,7 @@ body.overview #repair, body.overview .objective, body.overview .keys { display: 
   #overview-bar { top: 112px; width: calc(100vw - 24px); }
   #overview-bar button { flex: none; }
   #radio { top: 112px; left: 12px; width: calc(100vw - 24px); }
-  #overview-story { grid-template-columns: 1fr; gap: 10px; }
+  #overview-records ol { columns: 1; }
+  #done:not([hidden]) ~ .keys { display: none; }
   .done-card { padding: 16px; }
 }

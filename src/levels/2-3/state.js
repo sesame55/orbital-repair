@@ -37,7 +37,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     touched: false,
     delivered: false,
     done: false,
-    log: ['委託單：分揀機械臂老是把貨箱放錯籃子。'],
+    log: ['委託單（調度機 藍-01）：分揀機械臂老是把貨箱放錯籃子。'],
   };
 }
 

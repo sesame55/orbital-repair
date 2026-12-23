@@ -1,5 +1,5 @@
 // 主線故事的畫面：開場卡、對講機訊息、首班車線路圖、調度紀錄。文字和進度在 story.js。
-import { AREAS, INTRO, lineView, records } from './story.js';
+import { AREAS, INTRO, SPEAKERS, lineView, records } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -57,6 +57,12 @@ export function renderRecords(root, done) {
   root.replaceChildren(...parts);
 }
 
+/** 說話的人：名字和部門顏色（藍 調度、紫 搬運、橘 補給）。 */
+export function setSpeaker(box, by, suffix = '') {
+  box.dataset.by = by;
+  box.querySelector('.radio-name').textContent = SPEAKERS[by] + suffix;
+}
+
 /** 對講機：一次一則，停留的時間依字數，點一下就關掉。 */
 export function createRadio() {
   const root = $('radio');
@@ -67,7 +73,8 @@ export function createRadio() {
   };
   root.onclick = clear;
   return {
-    say(text) {
+    say(text, by) {
+      setSpeaker(root, by, ' · 對講機');
       $('radio-text').textContent = text;
       left = 5 + text.length * 0.16;
       root.hidden = false;

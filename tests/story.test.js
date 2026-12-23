@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOMS } from '../src/station.js';
-import { AREAS, INTRO_KEY, STORY, introSeen, lineView, markIntroSeen, records, repairedRun } from '../src/story.js';
+import { AREAS, INTRO_KEY, SPEAKERS, STORY, speakerOf, introSeen, lineView, markIntroSeen, records, repairedRun } from '../src/story.js';
 
 const REGION1 = ['1-1', '1-2', '1-3', '1-4'];
+const WRITTEN = [...REGION1, '2-1', '2-2', '2-3', '2-4'];
 
 test('路線包含每一關，順序和站點圖一樣', () => {
   const rooms = ROOMS.filter((r) => r.level).map((r) => r.id);
@@ -35,20 +36,23 @@ test('跳著修：線路沒接上，列車不動，並說明要先修哪一關',
 test('調度紀錄依時間排列，缺的寫出在哪一關', () => {
   const r = records(REGION1);
   assert.deepEqual(r.found.map((x) => x.id), ['1-3', '1-1', '1-2', '1-4']);
-  assert.deepEqual(r.missing, []);
-  assert.deepEqual(records(['1-1', '3-2']), { found: [{ id: '1-1', ...STORY['1-1'].record }], missing: ['1-2', '1-3', '1-4'], total: 4 });
+  assert.deepEqual(r.missing, ['2-1', '2-2', '2-3', '2-4']);
+  assert.deepEqual(records(['1-1', '3-2']), { found: [{ id: '1-1', ...STORY['1-1'].record }], missing: WRITTEN.slice(1), total: 8 });
+  // 全部找到：切換 → 轉軌站跳脫 → 往下游一站站停電 → 復電失敗 → 藍-01 呼叫沒人回應 → 切離主電源
+  assert.deepEqual(records(WRITTEN).found.map((x) => x.id), ['1-3', '2-2', '1-1', '1-2', '2-1', '2-3', '2-4', '1-4']);
 });
 
-test('第 1 區每關的故事都齊全；修到一半的那句話開局不會說', async () => {
-  assert.deepEqual(Object.keys(STORY), REGION1);
-  for (const id of REGION1) {
+test('寫好的每一關故事都齊全，委託單和對講機是同一個人；修到一半的那句話開局不會說', async () => {
+  assert.deepEqual(Object.keys(STORY), WRITTEN);
+  for (const id of WRITTEN) {
     const s = STORY[id];
     for (const t of [s.call, s.cue.text, s.after, s.next, s.record.text, s.record.from]) assert.ok(t.length > 2, id);
     assert.match(s.record.time, /^04:1\d:\d\d$/);
     const { createState } = await import(`../src/levels/${id}/state.js`);
     const state = createState();
     assert.equal(Boolean(s.cue.when(state)), false, id);
-    assert.match(state.log[0], /^委託單（調度機 藍-01）/, id);
+    assert.ok(state.log[0].startsWith(`委託單（${SPEAKERS[speakerOf(id)]}）`), id);
+    assert.ok(SPEAKERS[speakerOf(id, 'after')], id);
   }
 });
 

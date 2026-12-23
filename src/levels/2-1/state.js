@@ -59,7 +59,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     touched: false,
     lifted: false, // 試升成功，平台上升
     done: false,
-    log: ['委託單：貨運升降機一試升就往一側傾斜，貨送不上去。'],
+    log: ['委託單（搬運機 紫-08）：貨運升降機一試升就往一側傾斜，貨送不上去。'],
   };
 }
 

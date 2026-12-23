@@ -8,8 +8,8 @@ import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.js';
 import { RATING_NAME, loadBest, saveBest, starText, starsFor } from './rating.js';
-import { STORY, introSeen, markIntroSeen } from './story.js';
-import { createRadio, playIntro, renderFound, renderLine, renderRecords } from './storyView.js';
+import { STORY, speakerOf, introSeen, markIntroSeen } from './story.js';
+import { createRadio, playIntro, renderFound, renderLine, renderRecords, setSpeaker } from './storyView.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 import { ROOM_MODEL, setRoomStructure } from './room.js';
@@ -529,25 +529,27 @@ async function openStory(id, index) {
     document.body.classList.remove('intro');
     markIntroSeen(store);
   }
-  if (STORY[id] && LEVELS[levelIndex].id === id && !ctl.state.done) radio.say(STORY[id].call);
+  if (STORY[id] && LEVELS[levelIndex].id === id && !ctl.state.done) radio.say(STORY[id].call, speakerOf(id));
 }
 
 function updateStory(dt) {
-  const cue = STORY[LEVELS[levelIndex].id]?.cue;
+  const id = LEVELS[levelIndex].id;
+  const cue = STORY[id]?.cue;
   if (cue && !cued && cue.when(ctl.state)) {
     cued = true;
-    radio.say(cue.text);
+    radio.say(cue.text, speakerOf(id));
   }
   // 過關卡片上有自己的話，總覽開著時也先收起來
   if (!$('done').hidden || station.overview.isOpen) radio.clear();
   radio.update(dt);
 }
 
-/** 過關卡片：藍-01 的話、找到的調度紀錄、首班車線路圖。沒寫故事的關卡不顯示。 */
+/** 過關卡片：對講機的話、找到的調度紀錄、首班車線路圖。沒寫故事的關卡不顯示。 */
 function showStory(id, first) {
   const story = STORY[id];
   $('done-story').hidden = !story;
   if (!story) return;
+  setSpeaker($('done-quote'), speakerOf(id, 'after'));
   $('done-call').textContent = story.after;
   renderFound($('done-record'), story.record);
   renderLine($('done-line'), progress, { from: first ? progress.filter((p) => p !== id) : null });
@@ -925,7 +927,7 @@ function updateCamera(dt) {
   // 斜俯視，輕微跟隨機器人；在維修區時拉近到維修的設備。
   // 自動走路時看的是目的地：路上經過別的維修區不拉近，走向設備時一出發就平順地拉近
   const dest = robot.goal && !transit ? robot.path.at(-1) ?? robot.goal : robot;
-  const focus = ctl.focus(dest);
+  const focus = transit ? null : ctl.focus(dest); // 往下一關走時一律跟著機器人
   workBlend += ((focus ? 1 : 0) - workBlend) * (1 - Math.exp(-dt * 2.5));
   // 機器人被平台載著上升時（1-3 完成演出），鏡頭跟著整層往上（換層後往下平移同樣的高度，畫面不跳）
   // 走過幾間背景房間時（transit.follow）鏡頭完全跟著機器人

@@ -56,7 +56,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     touched: false,
     delivered: false,
     done: false,
-    log: ['委託單：貨運層輸送帶的貨箱老是送不到另一端。'],
+    log: ['委託單（搬運機 紫-08）：貨運層輸送帶的貨箱老是送不到另一端。'],
   };
 }
 

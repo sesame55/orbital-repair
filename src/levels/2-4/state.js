@@ -33,7 +33,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     cooling: false, // 兩處都修好、面板蓋回：櫃內降溫中
     touched: false,
     done: false,
-    log: ['委託單（補給亭 橘-12）：電池冷藏櫃越來越熱，備用電池快要過熱了。'],
+    log: ['委託單（補給亭 橘-12）：電池冷藏櫃越來越熱，首班車要的備用電池快要過熱了。'],
   };
 }
 

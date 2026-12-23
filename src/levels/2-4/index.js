@@ -1,4 +1,5 @@
 // 關卡 2-4 電池冷藏櫃壓縮機：把規則（state.js）、配置（layout.js）、場景（scene.js）接成 main.js 用的關卡控制器。
+import * as THREE from 'three';
 import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel } from './scene.js';
@@ -16,6 +17,10 @@ const TIMED = {
   listen: { duration: 1.8, at: 0.8 },
 };
 
+const TRAIN = { from: 18, stop: (WINDOW[0] + WINDOW[1]) / 2, time: 4.5 };
+// 首班車進站時鏡頭看向舷窗；按「上外壁」開始走之後放開
+const TRAIN_VIEW = { x: 1.2, z: -1.0, y: 0.4, zoom: 0.25 };
+
 export default {
   id: '2-4',
   eyebrow: '汐環 · 貨運層 · 2-4',
@@ -24,7 +29,7 @@ export default {
   qTool: '熱像儀（冷凝器正前方）／聽診器（風扇前）',
   qMiss: '右鍵（Q）在這裡沒有作用：熱像儀要退到冷凝器正前方用，聽診器要站在風扇前用',
   tip: 'E 打開／蓋回檢修面板、清散熱片、鎖風扇 · Q 熱像儀（冷凝器正前方）、聽診器（風扇前） · 一台機器兩處毛病，兩處都修好再蓋回面板',
-  done: { eyebrow: '維修紀錄 · 第 8 頁', title: '電池冷藏櫃恢復運作', text: '櫃內降到 6°C。補給亭 橘-12 的取貨窗口亮起燈來。' },
+  done: { eyebrow: '維修紀錄 · 第 8 頁', title: '首班車換上新電池', text: '電池經過機械臂、輸送帶和升降機，一路送上首班車。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
@@ -34,7 +39,7 @@ export default {
       window: WINDOW,
       rails: RAILS,
       props: PROPS,
-      lamps: [[-4.4, 1.95], [-1.4, 2.4], [1.6, 2.4], [4.2, 2.0]],
+      lamps: [[-4.4, 1.95], [-1.4, 2.4], [1.6, 2.4]],
       lights: [[COOLER.x, -2.0], [UNIT.x, -1.8], [4.4, -1.9]],
       grates: [[-1.8, 1.4], [2.6, 1.2], [4.6, -1.9]],
     });
@@ -57,7 +62,7 @@ export default {
         return false;
       },
       get finished() {
-        return doneT > 1.2;
+        return doneT > TRAIN.time + 1.5;
       },
 
       reset() {
@@ -78,7 +83,7 @@ export default {
       },
       actionAt: (spot, key) => G.actionAt(state, spot, key),
       inWork: (pos) => !!zone(pos),
-      focus: (pos) => zone(pos)?.focus ?? null,
+      focus: (pos) => zone(pos)?.focus ?? (doneT >= 0 ? TRAIN_VIEW : null),
 
       begin(a) {
         return { ...TIMED[a.kind] };
@@ -101,7 +106,11 @@ export default {
 
       update(dt, { time, reach, press, action }) {
         if (G.tick(state, dt)) doneT = 0;
-        if (doneT >= 0) doneT += dt;
+        if (doneT >= 0) {
+          doneT += dt;
+          // 完成演出：換好電池的首班車從右邊（七號月台那頭）開過來，停在舷窗後方
+          room.setTrain(THREE.MathUtils.lerp(TRAIN.from, TRAIN.stop, THREE.MathUtils.smootherstep(doneT / TRAIN.time, 0, 1)));
+        }
         room.setGuide(state.touched || state.done ? null : GUIDE_UNIT);
         room.update(time);
         const listening = action?.kind === 'listen' && action.phase === 'work' ? action.spot.id : null;

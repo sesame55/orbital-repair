@@ -13,7 +13,8 @@ export const UNIT = {
 };
 export const START = { x: -4.0, z: 1.6 };
 
-export const WINDOW = [-5.4, -3.4];
+// 舷窗在冷凝器右邊的空牆：過關時首班車停在窗外，前面沒有設備擋住
+export const WINDOW = [2.7, 5.7];
 export const GUIDE_UNIT = [[START.x + 0.6, START.z - 0.1], [-0.5, 0.6], [UNIT.x, 0.6]];
 export const RAILS = [{ x0: -ROOM.halfWidth + 0.05, z0: FRONT_Z, x1: ROOM.halfWidth - 0.05, z1: FRONT_Z }];
 export const PROPS = [
@@ -57,4 +58,4 @@ export function walkable(x, z) {
 export const FOOTPRINTS = [COOLER, UNIT];
 
 /** 牆上的裝飾掛件（env-kit）：[零件, x, 底邊 y]。 */
-export const DECOR = { tray: [-2.2, 5.8, 2.62], items: [['gauge-panel', 1.75, 1.45], ['breaker-box', 3.3, 1.2], ['warning-sign', 5.0, 1.45]] };
+export const DECOR = { tray: [-5.6, 2.4, 2.62], items: [['gauge-panel', 1.75, 1.45], ['breaker-box', -5.0, 1.2], ['warning-sign', -1.75, 1.45]] };

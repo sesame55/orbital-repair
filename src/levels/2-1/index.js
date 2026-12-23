@@ -17,7 +17,7 @@ export default {
   title: '貨運升降機',
   models: ['freight-lift', 'cargo-crates', 'test-console', 'parts-cart', 'robot-y07'],
   tip: 'E 搬貨箱、試升 · 看負載表：兩側差 1 以內才平穩 · 拿起貨箱時負載表掉多少就是它多重 · 四個貨箱都要留在平台上',
-  done: { eyebrow: '維修紀錄 · 第 5 頁', title: '貨運升降機恢復運作', text: '貨物平穩地送上樓了。' },
+  done: { eyebrow: '維修紀錄 · 第 5 頁', title: '貨運升降機恢復運作', text: '平台穩穩升起，昨晚卡住的貨箱全送走了。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
