@@ -126,6 +126,8 @@ kbd {
 /* 主線故事：對講機、開場、調度紀錄、首班車線路圖 */
 [data-by='紫-08'] { --who: #b794ff; --who-bar: #8c62e0; --who-bg: #221c3d; }
 [data-by='橘-12'] { --who: #ffa468; --who-bar: #e2742f; --who-bg: #35201a; }
+[data-by='白-11'] { --who: #dfe9ee; --who-bar: #a9bcc6; --who-bg: #22303a; }
+[data-by='綠-20'] { --who: #86e0a0; --who-bar: #3fa865; --who-bg: #15301f; }
 .radio-name { display: block; color: var(--who, #7db4ff); font-size: 0.75rem; letter-spacing: 0.08em; margin-bottom: 3px; }
 #radio {
   position: fixed; top: 96px; left: 22px; z-index: 4; width: min(360px, calc(100vw - 44px)); padding: 10px 14px;
@@ -145,6 +147,15 @@ blockquote {
 #done-story { display: grid; gap: 12px; width: min(460px, calc(100vw - 56px)); justify-self: center; }
 /* 卡片寬度跟著故事欄，不被長句子撐開 */
 .done-card:has(#done-story:not([hidden])) { width: min(520px, calc(100vw - 24px)); }
+/* 故事和評等都有的關卡（3-2）：寬螢幕左右並排，才不會超出畫面；放不下就捲動 */
+.done-card { max-height: calc(100vh - 56px); overflow: auto; }
+@media (min-width: 900px) {
+  .done-card:has(#done-story:not([hidden])):has(#done-rating:not([hidden])) {
+    width: 800px; grid-template-columns: 460px 1fr; column-gap: 24px;
+  }
+  .done-card:has(#done-story:not([hidden])):has(#done-rating:not([hidden])) > :not(#done-story, #done-rating) { grid-column: 1 / -1; }
+  #done-story:not([hidden]) + #done-rating { border-top: 0; border-left: 1px solid var(--line); padding: 0 0 0 20px; align-content: center; }
+}
 body.intro #repair, body.intro .objective, body.intro .keys { display: none; }
 body.overview #done { display: none; }
 .records { text-align: left; font-size: 0.88rem; line-height: 1.5; }
@@ -172,7 +183,7 @@ body.overview #done { display: none; }
 .line-status { margin-top: 6px; font-size: 0.85rem; color: var(--ink); text-align: left; }
 #overview-story {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: min(1040px, calc(100vw - 24px));
-  display: grid; gap: 8px; padding: 10px 20px; max-height: 34vh; overflow: auto; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
+  display: grid; gap: 8px; padding: 10px 20px; max-height: 35vh; overflow: auto; background: #0b141bee; border: 1px solid #3d5563; border-radius: 12px;
 }
 /* 紀錄會越來越多：分兩欄，放不下就捲動，不往上蓋住站體 */
 #overview-story .line { padding-top: 12px; }

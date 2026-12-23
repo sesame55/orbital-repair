@@ -1,4 +1,5 @@
 // 關卡 3-4 外壁線束：把規則（state.js）、配置（layout.js）、場景（scene.js）接成 main.js 用的關卡控制器。
+import * as THREE from 'three';
 import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel, DONE_TIME } from './scene.js';
@@ -13,6 +14,10 @@ const TIMED = {
   power: { duration: 1.0, at: 0.55, button: true },
 };
 
+// 燈號依序亮起後，首班車從左邊（貨運層那頭）開上外壁，停在往轉軌站的方向；鏡頭抬高看得到軌道
+const TRAIN = { from: -26, stop: 1.2, start: 1.2, time: 4.5 };
+const TRAIN_VIEW = { x: 0.6, z: -2.6, y: 1.7, zoom: 0.2 };
+
 export default {
   id: '3-4',
   eyebrow: '汐環 · 外壁 · 3-4',
@@ -21,7 +26,7 @@ export default {
   qTool: '導通測試器（在接線盒或燈號盤前）',
   qMiss: '右鍵（Q）在這裡沒有作用：導通測試器要站在接線盒或燈號盤前用',
   tip: 'E 修接線盒、燈號盤送電 · Q 導通測試器（從配電端子量到這裡） · 前一站好、這一站不好，就是壞在這個盒子 · 時通時斷是接頭鬆了，斷是線斷了',
-  done: { eyebrow: '維修紀錄 · 第 12 頁', title: '外壁燈號全亮', text: '鬆掉的接頭插緊、斷掉的線重新壓接，十二盞燈號沿著步道一盞一盞亮起來。' },
+  done: { eyebrow: '維修紀錄 · 第 12 頁', title: '外壁燈號全亮', text: '十二盞燈號一盞一盞亮起來。白-11 放行，首班車開上外壁。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
@@ -53,7 +58,7 @@ export default {
         return false;
       },
       get finished() {
-        return doneT > DONE_TIME;
+        return doneT > TRAIN.start + TRAIN.time + 1;
       },
 
       reset() {
@@ -74,7 +79,7 @@ export default {
       },
       actionAt: (spot, key) => G.actionAt(state, spot, key),
       inWork: (pos) => !!zone(pos),
-      focus: (pos) => zone(pos)?.focus ?? null,
+      focus: (pos) => zone(pos)?.focus ?? (doneT >= 0 ? TRAIN_VIEW : null),
 
       begin(a) {
         return { ...TIMED[a.kind] };
@@ -93,6 +98,7 @@ export default {
         if (doneT >= 0) {
           doneT += dt;
           if (doneT > DONE_TIME - 0.4) G.complete(state);
+          if (doneT > TRAIN.start) room.setTrain(THREE.MathUtils.lerp(TRAIN.from, TRAIN.stop, THREE.MathUtils.smootherstep((doneT - TRAIN.start) / TRAIN.time, 0, 1)));
         }
         room.setGuide(state.touched || state.fixed ? null : GUIDE_PANEL);
         room.update(time);

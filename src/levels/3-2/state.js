@@ -41,7 +41,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     answers: 0,
     touched: false,
     done: false,
-    log: ['委託單（調度機 藍-01）：外壁的氣密艙門關上後氣壓一直掉，巡檢機沒辦法出去。'],
+    log: ['委託單（巡檢機 白-11）：外壁的氣密艙門關上後氣壓一直掉，我沒辦法出去看軌道。'],
   };
 }
 

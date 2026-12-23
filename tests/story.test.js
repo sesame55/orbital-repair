@@ -5,7 +5,7 @@ import { ROOMS } from '../src/station.js';
 import { AREAS, INTRO_KEY, SPEAKERS, STORY, speakerOf, introSeen, lineView, markIntroSeen, records, repairedRun } from '../src/story.js';
 
 const REGION1 = ['1-1', '1-2', '1-3', '1-4'];
-const WRITTEN = [...REGION1, '2-1', '2-2', '2-3', '2-4'];
+const WRITTEN = [...REGION1, '2-1', '2-2', '2-3', '2-4', '3-1', '3-2', '3-3', '3-4'];
 
 test('路線包含每一關，順序和站點圖一樣', () => {
   const rooms = ROOMS.filter((r) => r.level).map((r) => r.id);
@@ -21,7 +21,14 @@ test('首班車：1-1 滑到月台邊、1-2 靠站，之後整區修好才往前
   assert.equal(at(REGION1), 0.2);
   assert.equal(at([...REGION1, '2-1', '2-2', '2-3']), 0.2);
   assert.equal(at([...REGION1, ...AREAS[1].levels]), 0.4);
+  assert.equal(at(WRITTEN), 0.6);
   assert.equal(at(AREAS.flatMap((a) => a.levels)), 1);
+});
+
+test('線路圖說明首班車在等什麼：每修好外壁一關就換一件事', () => {
+  const texts = [8, 9, 10, 11, 12].map((n) => lineView(WRITTEN.slice(0, n)).status);
+  assert.equal(new Set(texts).size, 5);
+  assert.match(texts[4], /開上外壁/);
 });
 
 test('跳著修：線路沒接上，列車不動，並說明要先修哪一關', () => {
@@ -36,10 +43,10 @@ test('跳著修：線路沒接上，列車不動，並說明要先修哪一關',
 test('調度紀錄依時間排列，缺的寫出在哪一關', () => {
   const r = records(REGION1);
   assert.deepEqual(r.found.map((x) => x.id), ['1-3', '1-1', '1-2', '1-4']);
-  assert.deepEqual(r.missing, ['2-1', '2-2', '2-3', '2-4']);
-  assert.deepEqual(records(['1-1', '3-2']), { found: [{ id: '1-1', ...STORY['1-1'].record }], missing: WRITTEN.slice(1), total: 8 });
-  // 全部找到：切換 → 轉軌站跳脫 → 往下游一站站停電 → 復電失敗 → 藍-01 呼叫沒人回應 → 切離主電源
-  assert.deepEqual(records(WRITTEN).found.map((x) => x.id), ['1-3', '2-2', '1-1', '1-2', '2-1', '2-3', '2-4', '1-4']);
+  assert.deepEqual(r.missing, WRITTEN.slice(4));
+  assert.deepEqual(records(['1-1', '4-1']), { found: [{ id: '1-1', ...STORY['1-1'].record }], missing: WRITTEN.slice(1), total: 12 });
+  // 全部找到：對位只看粉筆記號 → 切換 → 接合時沒人看相位錶 → 轉軌站跳脫 → 往下游一站站停電 → 復電失敗 → 藍-01 呼叫沒人回應 → 切離主電源
+  assert.deepEqual(records(WRITTEN).found.map((x) => x.id), ['3-1', '1-3', '3-4', '2-2', '1-1', '1-2', '3-2', '2-1', '2-3', '3-3', '2-4', '1-4']);
 });
 
 test('寫好的每一關故事都齊全，委託單和對講機是同一個人；修到一半的那句話開局不會說', async () => {

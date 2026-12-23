@@ -324,6 +324,8 @@ let context = null;
 const texCache = {};
 const cached = (key, make) => (texCache[key] ??= make());
 
+const OUTER_TRACK_LIFT = 1.9; // 外壁甲板的軌道比艙內窗外的高幾公尺
+
 /**
  * 連續場景（src/stationScene.js）：下一次 buildRoom 蓋的這間在站體裡的狀況。各關的 create 不用改，
  * 呼叫 create 前先設好，buildRoom 開頭讀掉。
@@ -643,12 +645,24 @@ export function buildRoom(scene, opts) {
   outside.add(planet, atmo);
 
   // 軌道比月台低，從探索鏡頭才看得到列車停在舷窗後方
-  const TRACK_Y = -0.7;
-  const TRACK_TOP = -0.15; // 模型版的軌道頂面
+  // 外壁甲板沒有後牆：軌道架高，從設備牆上緣和護欄後面看得到；往右多鋪幾段，走到轉軌站艙頂都不會斷
+  const lift = ctx.outside ? OUTER_TRACK_LIFT : 0;
+  const TRACK_Y = -0.7 + lift;
+  const TRACK_TOP = -0.15 + lift; // 模型版的軌道頂面
   const train = new THREE.Group();
+  train.name = 'first-train';
   if (S) {
-    const track = instances('track-6m', Array.from({ length: 10 }, (_, i) => place(-30 + i * 6, TRACK_TOP, -6.2)), { cast: false });
-    if (!ctx.outside) outside.add(track);
+    const track = instances('track-6m', Array.from({ length: ctx.outside ? 15 : 10 }, (_, i) => place(-30 + i * 6, TRACK_TOP, -6.2)), { cast: false });
+    outside.add(track);
+    if (ctx.outside) {
+      // 支柱只有 2 m，外壁看得到底：下面接一根縱樑，這一間的支柱再用橫樑接回站體
+      const steel = mat('#46535a', { roughness: 0.6, metalness: 0.3 });
+      const foot = TRACK_TOP - 2.12;
+      const beams = [box(90, 0.24, 0.5, steel, 12, foot, -6.2)];
+      for (const x of [-4.5, -1.5, 1.5, 4.5]) beams.push(box(0.26, 0.22, 3.0, steel, x, foot, -4.6));
+      for (const b of beams) b.castShadow = false;
+      outside.add(...beams);
+    }
     const car = S.getObjectByName('maglev-car').clone(true);
     car.position.set(0, TRACK_TOP - TRACK_Y, 0);
     car.rotation.set(0, 0, 0);
@@ -656,7 +670,7 @@ export function buildRoom(scene, opts) {
   } else {
     const rail = box(60, 0.12, 0.3, mat('#3d454a', { metalness: 0.6 }), 0, 0.55 + TRACK_Y, -6.2);
     rail.castShadow = false;
-    if (!ctx.outside) outside.add(rail); // 外壁甲板沒有後牆，看得到後面：不畫下層的軌道
+    outside.add(rail);
     train.add(box(3.4, 0.8, 1.1, mat('#33484c', { roughness: 0.5, metalness: 0.4 }), 0, 1.05, 0));
     for (let i = 0; i < 4; i++) {
       train.add(box(0.5, 0.25, 0.04, mat('#62f3eb', { emissive: '#62f3eb' }), -1.1 + i * 0.72, 1.2, 0.56));
@@ -675,7 +689,7 @@ export function buildRoom(scene, opts) {
   });
   train.position.set(-30, TRACK_Y, -6.2);
   train.visible = false;
-  if (!ctx.outside) outside.add(train);
+  outside.add(train);
 
   const guide = guidePath();
   if (!ctx.backdrop) world.add(guide.group);

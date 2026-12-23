@@ -29,7 +29,7 @@ export default {
   done: {
     eyebrow: '維修紀錄 · 第 9 頁',
     title: '收到遠站訊號',
-    text: '調度塔的時刻表重新跳動。同一個頻道裡，還夾著光電農場集光機群的求援訊息。',
+    text: '調度塔的時刻表重新跳動。同一個頻道裡，還夾著集光機群的求援。',
   },
 
   create(scene, assets) {

@@ -40,7 +40,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     fails: 0,
     touched: false,
     done: false,
-    log: ['委託單（調度機 藍-01）：調度塔收不到遠站訊號，時刻表沒辦法更新。'],
+    log: ['委託單（調度機 藍-01）：調度塔收不到遠站訊號，不知道前面有沒有車，首班車不能開。'],
   };
   return state;
 }

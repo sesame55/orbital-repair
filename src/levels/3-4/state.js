@@ -42,7 +42,7 @@ export function createState({ puzzle, random = Math.random } = {}) {
     fixed: false,
     touched: false,
     done: false,
-    log: ['委託單（巡檢機 白-11）：外壁的燈號一半不亮，時好時壞，晚上看不到步道。'],
+    log: ['委託單（巡檢機 白-11）：外壁的燈號一半不亮，時好時壞，首班車看不到路，不能放行。'],
   };
 }
 

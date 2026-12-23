@@ -57,7 +57,7 @@ export function renderRecords(root, done) {
   root.replaceChildren(...parts);
 }
 
-/** 說話的人：名字和部門顏色（藍 調度、紫 搬運、橘 補給）。 */
+/** 說話的人：名字和部門顏色（藍 調度、紫 搬運、橘 補給、白 巡檢、綠 能源）。 */
 export function setSpeaker(box, by, suffix = '') {
   box.dataset.by = by;
   box.querySelector('.radio-name').textContent = SPEAKERS[by] + suffix;
