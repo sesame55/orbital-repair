@@ -4,7 +4,7 @@ import * as G from './state.js';
 import { createLevel, RUN_TIME } from './scene.js';
 import {
   ROOM, START, BELT, CONSOLE, WINDOW, RAILS, PROPS, GUIDE_CONSOLE,
-  SPOTS, walkable, nearestSpot, zoneAt, atScrews, SCREW_VIEW,
+  SPOTS, FOOTPRINTS, walkable, nearestSpot, zoneAt, atScrews, SCREW_VIEW,
 } from './layout.js';
 
 const LIFT = 0.4; // 伸臂抬高（弧度）
@@ -27,6 +27,7 @@ export default {
   create(scene, assets) {
     const room = buildRoom(scene, {
       room: ROOM,
+      footprints: FOOTPRINTS,
       window: WINDOW,
       rails: RAILS,
       props: PROPS,

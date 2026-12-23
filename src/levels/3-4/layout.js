@@ -61,3 +61,6 @@ export function walkable(x, z) {
   }
   return true;
 }
+
+/** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；線束架在接線盒上，不加）。 */
+export const FOOTPRINTS = [SOURCE, ...Object.values(BOX_X).map((x) => ({ ...JBOX, x })), PANEL];

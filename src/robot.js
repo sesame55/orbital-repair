@@ -1,6 +1,7 @@
 // 各關共用：維修機 黃-07 的骨架（伸縮夾臂、夾爪、頭、天線燈）和搬運零件的補間。
 import * as THREE from 'three';
 import { ownMaterials, setLight } from './models.js';
+import { contactShadow } from './backdrop.js';
 
 /**
  * 機器人拿東西的位置：夾在兩支夾臂之間，軸向朝前。center 是物件中心在機身前方的距離，
@@ -54,6 +55,7 @@ export class Tween {
 /** 複製機器人模型並綁好會動的節點。 */
 export function createRobot(assets) {
   const root = assets['robot-y07'].root.clone(true);
+  root.add(contactShadow({ halfX: 0.3, halfZ: 0.38, soft: 0.28, strength: 0.65 }));
   const antenna = root.getObjectByName('antenna-lamp');
   ownMaterials(antenna);
   const node = (n) => root.getObjectByName(n);

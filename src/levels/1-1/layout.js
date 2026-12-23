@@ -99,3 +99,6 @@ export function coilClear(x, z, heading) {
 export function near(pos, target, radius) {
   return Math.hypot(pos.x - target.x, pos.z - target.z) < radius;
 }
+
+/** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
+export const FOOTPRINTS = [BOX, CART, CONSOLE];

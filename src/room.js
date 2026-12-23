@@ -4,7 +4,7 @@
 // 青灰烤漆牆板、黃黑警示斜紋、金黃護欄、銅管、橘黃暖光燈。
 import * as THREE from 'three';
 import { box, mat, ownMaterials, setLight } from './models.js';
-import { isQuiet } from './backdrop.js';
+import { backdropColor, contactShadow } from './backdrop.js';
 
 // ---------- 030 房間結構模型 ----------
 // 模型載好後，後牆、舷窗、地板、維修溝、護欄、窗外軌道和列車改用模型的段拼起來（重複的段用 instancing 畫）；
@@ -398,7 +398,7 @@ export function buildRoom(scene, opts) {
   const steel = mat('#4a5257', { roughness: 0.5, metalness: 0.7 });
   const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });
   const gold = mat('#d9a326', { roughness: 0.38, metalness: 0.65 });
-  const copper = mat(isQuiet() ? '#3a3230' : '#a0603a', { roughness: 0.4, metalness: 0.8 });
+  const copper = mat(backdropColor('#a0603a', '#3a3230'), { roughness: 0.4, metalness: 0.8 });
   const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.1 * k });
 
   // 地板；有維修溝時分成左右兩塊，中間是溝（溝中心 trench.x，預設 0）。
@@ -628,6 +628,14 @@ export function buildRoom(scene, opts) {
 
   // 雜物：鋼製貨箱
   for (const p of props) world.add(crate(p, steel, darkSteel, hazard));
+
+  // 接觸陰影：設備（footprints）、貨箱、牆腳；維修溝和地板開口上不畫。外壁甲板的牆由站體程式蓋，陰影也在那邊加
+  const gaps = [floorHole, trench && { x0: tx - trench.halfWidth, x1: tx + trench.halfWidth, z0: -depth, z1: depth }].filter(Boolean);
+  for (const f of [...(opts.footprints ?? []), ...props]) world.add(contactShadow({ ...f, gaps }));
+  if (!ctx.outside) {
+    world.add(contactShadow({ z: room.wallZ - 0.1, halfX: room.halfWidth, halfZ: 0.1, soft: 0.8, strength: 0.5, gaps }));
+    for (const s of [-1, 1]) world.add(contactShadow({ x: s * room.halfWidth, halfX: 0.05, halfZ: 3.0, soft: 0.6, strength: 0.5, gaps }));
+  }
 
   // ---- 窗外：星空、行星、軌道與列車（鄰房佈景不蓋，看目前房間的） ----
   const outside = ctx.backdrop ? new THREE.Group() : world;

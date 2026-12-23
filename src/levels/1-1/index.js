@@ -4,7 +4,7 @@ import { buildRoom } from '../../room.js';
 import * as G from './state.js';
 import { createLevel } from './scene.js';
 import {
-  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, GUIDE_EXIT, SPOTS, walkable, coilClear, near, nearestSpot,
+  ROOM, TRENCH, START, BOX, EXIT, WORK, RAILS, PROPS, GUIDE_EXIT, SPOTS, FOOTPRINTS, walkable, coilClear, near, nearestSpot,
 } from './layout.js';
 
 // 各種動作的時間（秒）與狀態在什麼時候改變（at：動作進度 0–1）
@@ -22,6 +22,7 @@ export default {
   create(scene, assets) {
     const room = buildRoom(scene, {
       room: ROOM,
+      footprints: FOOTPRINTS,
       trench: TRENCH,
       window: [-ROOM.halfWidth, 3.45],
       mullions: [-ROOM.halfWidth + 0.14, -1.43, 2.05, 3.38],

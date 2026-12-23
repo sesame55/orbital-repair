@@ -63,15 +63,6 @@ const OBSTACLES = [
   ...PROPS,
 ];
 
-/** 接觸陰影：每件設備在地上的底面。最後三塊是後牆和兩面側牆的牆腳。 */
-export const FOOTPRINTS = [
-  { ...ARM, halfX: ARM.half, halfZ: ARM.half, round: 0.35, soft: 0.5, strength: 0.7 },
-  ...[PICKUP, ...BINS, PANEL, CONSOLE].map(({ x, z, half }) => ({ x, z, halfX: half, halfZ: half })),
-  ...PROPS.map(({ x, z, halfX, halfZ }) => ({ x, z, halfX, halfZ })),
-  { x: 0, z: ROOM.wallZ - 0.1, halfX: ROOM.halfWidth, halfZ: 0.1, soft: 0.8, strength: 0.5 },
-  ...[-1, 1].map((s) => ({ x: s * ROOM.halfWidth, z: 0, halfX: 0.05, halfZ: 3.0, soft: 0.6, strength: 0.5 })),
-];
-
 export function walkable(x, z) {
   if (x < ROOM.minX || x > ROOM.maxX || z < ROOM.minZ || z > ROOM.maxZ) return false;
   for (const o of OBSTACLES) {
@@ -79,3 +70,6 @@ export function walkable(x, z) {
   }
   return true;
 }
+
+/** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加）。 */
+export const FOOTPRINTS = [{ ...ARM, round: 0.35, soft: 0.5, strength: 0.7 }, PICKUP, ...BINS, PANEL, CONSOLE];

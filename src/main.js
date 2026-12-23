@@ -10,7 +10,7 @@ import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 import { ROOM_MODEL, setRoomStructure } from './room.js';
-import { applyBackdrop, setQuiet } from './backdrop.js';
+import { quietAsset } from './backdrop.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -707,9 +707,6 @@ function reset() {
 }
 
 /** arrive：從側門走進來（{ side, z }）——機器人放在門口，鏡頭跟著平移，不重設視角。 */
-// 開發時網址加 ?look=off 可以看收斂背景之前的樣子（對照用）
-const LOOK_OFF = import.meta.env.DEV && new URL(location.href).searchParams.get('look') === 'off';
-
 async function loadLevel(index, { arrive = null } = {}) {
   if (loading || !LEVELS[index]) return;
   loading = true;
@@ -719,8 +716,6 @@ async function loadLevel(index, { arrive = null } = {}) {
   station.clear();
   ctl?.dispose();
   levelIndex = index;
-  setQuiet(def.quietBackdrop && !LOOK_OFF);
-  applyBackdrop(assets);
   station.prepareActive(def.id);
   ctl = def.create(scene, assets);
   // 介面文字
@@ -770,9 +765,8 @@ const pendingModels = {};
 async function loadModelNames(names) {
   // 每間房都要房間結構（030）；同一個模型同時被要兩次（鄰房和下一關）時只載一次
   const all = [...new Set([...names, ROOM_MODEL])];
-  await Promise.all(all.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = m)))));
+  await Promise.all(all.filter((n) => !assets[n]).map((n) => (pendingModels[n] ??= loadModel(n).then((m) => (assets[n] = quietAsset(n, m))))));
   setRoomStructure(assets[ROOM_MODEL]);
-  applyBackdrop(assets);
 }
 
 // ---------- 每一格 ----------

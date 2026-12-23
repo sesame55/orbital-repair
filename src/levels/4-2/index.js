@@ -4,7 +4,7 @@ import * as G from './state.js';
 import { createLevel, DONE_TIME } from './scene.js';
 import {
   ROOM, START, PACK, RACK, BIN, CONSOLE, WINDOW, RAILS, PROPS, GUIDE_CONSOLE,
-  SPOTS, walkable, carryClear, nearestSpot, zoneAt,
+  SPOTS, FOOTPRINTS, walkable, carryClear, nearestSpot, zoneAt,
 } from './layout.js';
 
 const DURATION = { take: { pack: 1.2, rack: 1.0 }, put: { pack: 1.2, rack: 1.0 }, scrap: 1.0 };
@@ -26,6 +26,7 @@ export default {
   create(scene, assets) {
     const room = buildRoom(scene, {
       room: ROOM,
+      footprints: FOOTPRINTS,
       window: WINDOW,
       rails: RAILS,
       props: PROPS,

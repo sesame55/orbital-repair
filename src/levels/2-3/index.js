@@ -1,6 +1,5 @@
 // 關卡 2-3 分揀機械臂：把規則（state.js）、配置（layout.js）、場景（scene.js）接成 main.js 用的關卡控制器。
 import { buildRoom } from '../../room.js';
-import { contactShadow, isQuiet } from '../../backdrop.js';
 import * as G from './state.js';
 import { createLevel, RUN_TIME } from './scene.js';
 import {
@@ -24,13 +23,13 @@ export default {
   models: ['sorting-arm', 'sort-station', 'cargo-crates', 'test-console', 'robot-y07'],
   qTool: '熱像儀（接線盒：反插接頭 · 校準盤：逆轉）',
   qMiss: '右鍵（Q）在這裡沒有作用：熱像儀要站在機械臂正前方用',
-  quietBackdrop: true, // 試做：背景壓暗、設備加接觸陰影
   tip: 'E 試運轉、開關接線盒護蓋、校準盤順轉 · Q 熱像儀（機械臂正前方）、反插接頭、校準盤逆轉 · 先找出接反的馬達，再把零點調回 0°',
   done: { eyebrow: '維修紀錄 · 第 7 頁', title: '分揀機械臂恢復運作', text: '三個貨箱各自落進同色的籃子。' },
 
   create(scene, assets) {
     const room = buildRoom(scene, {
       room: ROOM,
+      footprints: FOOTPRINTS,
       window: WINDOW,
       rails: RAILS,
       props: PROPS,
@@ -38,7 +37,6 @@ export default {
       lights: [[-3.8, -2.0], [ARM.x, -1.8], [4.4, -1.9]],
       grates: [[-1.8, 1.0], [2.0, 1.8], [-4.9, -1.9]],
     });
-    if (isQuiet()) for (const f of FOOTPRINTS) room.group.add(contactShadow(f));
     let state, level, runT, doneT;
 
     const zone = (pos) => (state.delivered ? null : zoneAt(pos));
@@ -65,7 +63,6 @@ export default {
         level?.dispose();
         state = G.createState();
         level = createLevel(scene, assets);
-        if (isQuiet()) level.robot.add(contactShadow({ halfX: 0.3, halfZ: 0.38, soft: 0.28, strength: 0.65 }));
         level.init(state);
         room.reset();
         runT = -1;

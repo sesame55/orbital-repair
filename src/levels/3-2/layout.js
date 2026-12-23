@@ -60,3 +60,6 @@ export function walkable(x, z) {
   }
   return true;
 }
+
+/** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；管路架高、控制盤掛在牆上，不加）。 */
+export const FOOTPRINTS = [TANK, DOOR];

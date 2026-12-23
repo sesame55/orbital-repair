@@ -4,6 +4,7 @@
 // 配置見 docs/handoff/station-layout.md。
 import * as THREE from 'three';
 import { setRoomContext, buildRoom } from './room.js';
+import { contactShadow } from './backdrop.js';
 import { box, mat, setLight } from './models.js';
 import {
   ROOMS, DECKS, MODULES, COLS, ROOM_PITCH, DECK_HEIGHT, DOOR, LINKS, HATCH_RADIUS, hatchEnds, colX, roomById, moduleOf, worldOffset, sideRooms, doorBetween, walkBetween, pickDoorZ,
@@ -570,6 +571,10 @@ export function createStationScene(scene, { levels, assets, loadModels, progress
     } else {
       replaced = !!put(src, 'deck-rail', 0, 0, ROOM.wallZ);
       if (replaced) put(src, 'deck-lamp-post', -ROOM.halfWidth + 0.15, 0, -2.7);
+    }
+    // 牆腳的接觸陰影（護欄那種沒有牆，不加）
+    if (replaced && kind !== 'rail' && kind !== 'radiator') {
+      parent.add(contactShadow({ z: ROOM.wallZ - 0.1, halfX: ROOM.halfWidth, halfZ: 0.1, soft: 0.8, strength: 0.5 }));
     }
     // 模型沒載好就留著原本的後牆
     if (replaced && ctx.backWall) ctx.backWall.visible = false;

@@ -93,3 +93,6 @@ export function carryClear(x, z, heading) {
   }
   return true;
 }
+
+/** 站在地上的設備：畫接觸陰影用（貨箱和牆腳由 room.js 加；升降平台會升走，不加）。 */
+export const FOOTPRINTS = [CONSOLE, CW_CART];
