@@ -7,13 +7,13 @@ const WALL = { 'shell-ivory': [0.12, 0.15, 0.18], 'shell-paint': [0.5, 0.54, 0.5
 const TRIM = { 'shell-ivory': [0.2, 0.24, 0.28], 'shell-red': [0.2, 0.2, 0.2], 'shell-copper': [0.12, 0.12, 0.12], 'shell-yellow': 'plain' };
 // 真的危險邊緣旁邊的外殼：顏色壓暗，黃黑斜紋留著
 const EDGE = { ...TRIM, 'shell-yellow': null };
-// 環境套件（010）：全是裝飾，壓到和牆差不多，不和可操作的設備搶。模型還是舊配色，倍率是照舊色算到目標色；
-// 之後照回饋改成 shell-* 材質時，自動改用 WALL、TRIM 的倍率
+// 環境套件（010）：全是裝飾，壓到和牆差不多，不和可操作的設備搶。沒列到的不動：石墨、橡膠本來就暗，
+// 藍灰（地上的貨箱、油桶）留原色，比牆亮一點。警示牌的黃只壓暗，不能像牆腳斜紋那樣換成石墨色
 const KIT = {
-  ...TRIM, graphite: [0.32, 0.37, 0.47], 'teal-enamel': [0.65, 0.4, 0.43], 'bare-steel': [0.24, 0.24, 0.27], 'bare-copper': [0.13, 0.22, 0.4],
-  'bare-brass': [0.15, 0.18, 0.4], 'oxide-red-paint': [0.5, 0.6, 0.7], 'engineering-yellow': [0.17, 0.18, 0.35], 'ivory-ceramic': [0.44, 0.49, 0.58], 'weathered-wood': [0.32, 0.36, 0.42],
+  'shell-ivory': [0.28, 0.27, 0.27], 'shell-red': [0.2, 0.2, 0.2], 'shell-yellow': [0.11, 0.19, 0.6],
+  'shell-steel': [0.21, 0.2, 0.21], 'shell-copper': [0.09, 0.13, 0.2], 'shell-brass': [0.12, 0.16, 0.26],
+  'wire-red': [0.5, 0.6, 0.7], 'wire-yellow': [0.17, 0.18, 0.35], 'weathered-wood': [0.32, 0.36, 0.42],
 };
-const KIT_CRATE = { ...KIT, 'teal-enamel': [0.83, 0.51, 0.58], graphite: [1.28, 1.35, 1.42] }; // 地上的箱子、油桶：藍灰，比牆亮一點
 const PLAIN = '#2b333c';
 // 維修溝邊（trench-edge-1m）不在表裡、樓板開口（deck-slab-*）用 EDGE：是真的危險邊緣，斜紋保留
 const RULES = {
@@ -26,7 +26,7 @@ const RULES = {
   'catwalk-roof': { 'roof-radiator': TRIM, 'catwalk-bridge': TRIM, 'bridge-head': TRIM },
   // 小節點寫前面：先處理過的就不再套外層的規則
   'env-kit': {
-    'large-shell': KIT_CRATE, 'large-lid': KIT_CRATE, 'small-shell': KIT_CRATE, 'small-lid': KIT_CRATE, 'drum-steel': KIT_CRATE,
+    'breaker-hinged-door': WALL, 'gauge-shell': { 'shell-paint': [0.8, 0.8, 0.8] }, // 大片的牆上掛件：門和牆板同色，錶板殼比牆亮一點
     ...Object.fromEntries(['pipe-run-1m', 'pipe-elbow-down', 'pipe-riser-1m', 'pipe-floor-flange', 'cable-tray-1m', 'breaker-box', 'gauge-panel', 'vent-grille', 'wall-lamp', 'warning-sign',
       'crate-large', 'crate-small', 'wood-crate', 'barrel', 'toolbox', 'cable-coil', 'work-lamp', 'floor-grate'].map((n) => [n, KIT])),
   },
