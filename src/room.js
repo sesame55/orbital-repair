@@ -4,6 +4,7 @@
 // 青灰烤漆牆板、黃黑警示斜紋、金黃護欄、銅管、橘黃暖光燈。
 import * as THREE from 'three';
 import { box, mat, ownMaterials, setLight } from './models.js';
+import { isQuiet } from './backdrop.js';
 
 // ---------- 030 房間結構模型 ----------
 // 模型載好後，後牆、舷窗、地板、維修溝、護欄、窗外軌道和列車改用模型的段拼起來（重複的段用 instancing 畫）；
@@ -397,7 +398,7 @@ export function buildRoom(scene, opts) {
   const steel = mat('#4a5257', { roughness: 0.5, metalness: 0.7 });
   const darkSteel = mat('#23292d', { roughness: 0.55, metalness: 0.6 });
   const gold = mat('#d9a326', { roughness: 0.38, metalness: 0.65 });
-  const copper = mat('#a0603a', { roughness: 0.4, metalness: 0.8 });
+  const copper = mat(isQuiet() ? '#3a3230' : '#a0603a', { roughness: 0.4, metalness: 0.8 });
   const warm = (k = 1) => mat('#ffb54a', { emissive: '#ff9c2a', emissiveIntensity: 1.1 * k });
 
   // 地板；有維修溝時分成左右兩塊，中間是溝（溝中心 trench.x，預設 0）。
