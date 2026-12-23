@@ -1,6 +1,6 @@
 # 011 升降平台與導軌
 
-- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/011-guide-rail-lift-r1.md)）；v0.1 已接進遊戲（待試玩確認）
+- 狀態：已接進遊戲（待試玩確認）；配色 v0.2 已修正（[第 1 輪回饋](../feedback/011-guide-rail-lift-r1.md)）
 - 檔案：`models-src/guide-rail-lift.glb`（原始檔；遊戲用的壓縮版 `assets/models/guide-rail-lift.glb` 由 Claude 產生）
 - 對應關卡：1-3 平台導軌軸承
 
@@ -62,6 +62,7 @@
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
 | 2026-12-12 | v0.1 | 48,948 三角面，512 × 512 PBR 貼圖，外框 4.600 × 4.448 × 2.804 m（X × Y × Z）。重匯檢查四座裝配及 3.2 m 行程。[預覽](../previews/guide-rail-lift.png) · [升起](../previews/guide-rail-lift-raised.png)。遊戲整合時，機器人站上平台的高度需跟隨約 0.028 m 高的甲板面。 |
+| 2026-12-23 | v0.2 配色 | Claude：直接改 GLB，換成 023 的 `shell-*` 材質並逐零件重新指定，重新壓縮，預覽圖用遊戲的算圖方式重拍（[預覽](../previews/guide-rail-lift.png)）。網格、UV、節點和前一版完全相同，燈的材質沒動。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |
 
 ### 整合紀錄（Claude）
 

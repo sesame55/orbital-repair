@@ -1,6 +1,6 @@
 # 013 備援電池切換箱
 
-- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/013-battery-switch-box-r1.md)）；v0.1 已接進遊戲（待試玩確認）
+- 狀態：已接進遊戲（待試玩確認）；配色 v0.2 已修正（[第 1 輪回饋](../feedback/013-battery-switch-box-r1.md)）
 - 檔案：`models-src/battery-switch-box.glb`（原始檔；遊戲用的壓縮版 `assets/models/battery-switch-box.glb` 由 Claude 產生）
 - 對應關卡：1-4 備援電池切換箱
 
@@ -61,3 +61,4 @@
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
 | 2026-12-12 | v0.1 | 56,512 三角面，512 × 512 PBR 貼圖，外框 1.600 × 1.300 × 0.701 m（X × Y × Z）。重匯確認槽位、旋鈕三檔與四個獨立燈材質。[預覽](../previews/battery-switch-box.png) · [電池抽出](../previews/battery-switch-box-extracted.png)。 |
+| 2026-12-23 | v0.2 配色 | Claude：直接改 GLB，換成 023 的 `shell-*` 材質並逐零件重新指定，重新壓縮，預覽圖用遊戲的算圖方式重拍（[預覽](../previews/battery-switch-box.png)）。網格、UV、節點和前一版完全相同，燈的材質沒動。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |
