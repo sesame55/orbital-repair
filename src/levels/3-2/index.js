@@ -21,7 +21,8 @@ export default {
   models: ['airlock-line', 'robot-y07'],
   qTool: '壓力錶（在量測口前）',
   qMiss: '右鍵（Q）在這裡沒有作用：壓力錶要站在法蘭的量測口前用',
-  tip: 'E 開關隔離閥、換密封圈、加壓測試 · Q 壓力錶（量測口） · 關一個閥把管路分成兩半，量出下降的那半邊再對半分 · 換密封圈前先關上那段兩邊的閥',
+  tip: 'E 開關隔離閥、換密封圈、加壓測試 · Q 壓力錶（量測口） · H 提示 · 換密封圈前先關上那段兩邊的閥',
+  hints: true, // 提示要自己按，過關有評等（試做，見 docs/handoff/testing.md）
   done: { eyebrow: '維修紀錄 · 第 10 頁', title: '氣密艙門恢復', text: '艙門關緊，氣壓穩穩停在 101 kPa。巡檢機可以出外壁了。' },
 
   create(scene, assets) {
@@ -89,6 +90,9 @@ export default {
       },
       workingText: (a) => ({ valve: '轉動隔離閥…', measure: '接上壓力錶…', seal: '拆下法蘭、換密封圈…', test: '按下加壓鈕…' })[a.kind] ?? '',
 
+      askHint: () => G.askHint(state),
+      report: () => G.report(state),
+
       exitPrompt: () => null,
       exit() {},
 
@@ -117,7 +121,8 @@ export default {
             text: state.done ? '任務完成' : state.pressurized ? '氣壓穩住了' : shut.length ? `關著：V${shut.join('、V')}` : '隔離閥全開',
             ok: state.pressurized || state.done,
           },
-          readout: G.repairHint(state),
+          readout: G.facts(state),
+          hint: G.hintView(state),
           hand: '空',
           log: state.log,
         };

@@ -3,7 +3,9 @@ import { test as it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, actionAt, toggleValve, measure, replaceSeal, test, complete, component, isolated, repairHint,
+  facts, hintView, askHint, report,
 } from '../src/levels/3-2/state.js';
+import { starsFor } from '../src/rating.js';
 
 const fresh = (leak = 3) => createState({ puzzle: { leak } });
 
@@ -88,4 +90,92 @@ it('照著提示做，四種漏法都修得好', () => {
     }
     assert.ok(s.done, `漏在第 ${leak} 段沒修好`);
   }
+});
+
+/** 先測一次、照對半分量兩次，再修好。answer：每一步都把提示看到底。 */
+function solve(leak, { answer = false } = {}) {
+  const s = fresh(leak);
+  const ask = () => answer && (askHint(s), askHint(s));
+  test(s);
+  ask();
+  toggleValve(s, 'v3');
+  measure(s, 'p1');
+  ask();
+  const v = leak <= 2 ? 2 : 4;
+  toggleValve(s, `v${v}`);
+  measure(s, `p${leak <= 2 ? 1 : 3}`);
+  ask();
+  for (const n of [leak, leak + 1]) if (n <= 4 && s.open[n]) toggleValve(s, `v${n}`);
+  assert.ok(replaceSeal(s, `p${leak}`));
+  for (const n of [1, 2, 3, 4]) if (!s.open[n]) toggleValve(s, `v${n}`);
+  assert.equal(test(s), true);
+  return s;
+}
+
+it('平常顯示的文字不洩漏答案：漏在哪一段看不出來，也不說下一步', () => {
+  for (const leak of [1, 2, 3, 4]) {
+    const s = fresh(leak);
+    test(s);
+    assert.equal(facts(s), facts((() => { const t = fresh(1); test(t); return t; })()));
+    toggleValve(s, 'v3');
+    measure(s, 'p1');
+    toggleValve(s, 'v2');
+    measure(s, 'p1');
+    assert.doesNotMatch(facts(s), /漏的是|按 [EQ]|分成兩半|先關|打開/);
+  }
+});
+
+it('提示分兩段：先方向、再答案；換一步就重新收起來', () => {
+  const s = fresh(3);
+  assert.equal(hintView(s).note, '不影響評等'); // 一開始只是操作步驟
+  assert.ok(askHint(s));
+  assert.match(hintView(s).text, /加壓/);
+  assert.equal(report(s).penalty, 0);
+  test(s);
+  assert.equal(hintView(s).level, 0);
+  askHint(s);
+  assert.match(hintView(s).text, /連在一起/);
+  assert.doesNotMatch(hintView(s).text, /V\d/); // 方向不說是哪個閥
+  askHint(s);
+  assert.equal(hintView(s).text, repairHint(s));
+  assert.equal(askHint(s), false); // 沒有更多了，不再扣
+  assert.equal(report(s).penalty, 3);
+  toggleValve(s, 'v3');
+  assert.equal(hintView(s).level, 2); // 還在同一步：答案留著，不重複扣
+  measure(s, 'p1');
+  assert.equal(hintView(s).level, 0);
+});
+
+it('評等：對半分兩次、沒看提示是三星，四種漏法都做得到', () => {
+  for (const leak of [1, 2, 3, 4]) {
+    const r = report(solve(leak));
+    assert.equal(r.penalty, 0, `漏在第 ${leak} 段`);
+    assert.ok(r.rows.every((x) => x.ok));
+  }
+  assert.equal(starsFor(report(solve(2, { answer: true })).penalty), 1);
+});
+
+it('評等：不量測直接一段一段換，拿不到三星', () => {
+  for (const leak of [1, 2, 3, 4]) {
+    const s = fresh(leak);
+    test(s);
+    for (let k = 1; k <= 4 && !s.fixed; k++) {
+      for (const n of [k, k + 1]) if (n <= 4 && s.open[n]) toggleValve(s, `v${n}`);
+      replaceSeal(s, `p${k}`);
+    }
+    for (const n of [1, 2, 3, 4]) if (!s.open[n]) toggleValve(s, `v${n}`);
+    assert.equal(test(s), true);
+    assert.equal(starsFor(report(s).penalty), leak === 1 ? 2 : 1); // 第一段就猜中也只有兩星
+    assert.ok(report(s).rows.filter((x) => !x.ok).length >= 2); // 沒量測、沒確定就換都要列出來
+  }
+});
+
+it('已經顯示的讀數再量一次不算次數', () => {
+  const s = fresh(1);
+  measure(s, 'p1');
+  measure(s, 'p4');
+  assert.equal(s.measures, 1);
+  toggleValve(s, 'v2');
+  measure(s, 'p4');
+  assert.equal(s.measures, 2);
 });

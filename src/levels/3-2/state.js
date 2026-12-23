@@ -6,6 +6,11 @@
 // 每局隨機一段的法蘭密封圈壞了在漏。關上隔離閥把管路分開，用壓力錶（Q）量各段：
 // 和漏的那段連在一起的都會「下降」，其他「穩定」。逐步縮小範圍找到漏的那段，
 // 關上它兩邊的閥再換密封圈（帶壓不能拆）。閥全部打開後加壓測試，氣壓穩住才過關。
+//
+// 畫面平常只說量到了什麼（facts），不說下一步；提示要玩家自己按（askHint），先給方向、再給答案。
+// 過關時依量測次數、多換的密封圈、有沒有用猜的、看了幾次提示給評等（report）。
+
+import { HINT_COST } from '../../rating.js';
 
 export const SEGS = [1, 2, 3, 4];
 export const VALVES = [1, 2, 3, 4]; // Vk 在第 k-1 段（0 是儲氣槽）和第 k 段之間
@@ -29,6 +34,11 @@ export function createState({ puzzle, random = Math.random } = {}) {
     tests: 0,
     fails: 0,
     pressurized: false, // 加壓測試成功
+    measures: 0, // 量測次數（已經顯示的讀數再量一次不算）
+    guessed: false, // 還沒確定是哪一段就換，剛好換對
+    hint: { step: '', level: 0 }, // 目前這一步看到第幾段提示（換一步就重來）
+    directions: 0, // 看過幾次方向、答案（扣評等的才算）
+    answers: 0,
     touched: false,
     done: false,
     log: ['委託單（調度機 藍-01）：外壁的氣密艙門關上後氣壓一直掉，巡檢機沒辦法出去。'],
@@ -100,6 +110,7 @@ export function measure(state, spot) {
   const k = PORT[spot];
   const comp = component(state, k);
   const r = leaking(state, comp) ? 'falling' : 'steady';
+  if (!state.readings[k]) state.measures++;
   // 同一個連通段的讀數都一樣，一起記下來
   for (const s of comp) if (s > 0) state.readings[s] = r;
   if (!state.fixed) {
@@ -120,6 +131,7 @@ export function replaceSeal(state, spot) {
   state.touched = true;
   if (k === state.leak) {
     state.fixed = true;
+    state.guessed = state.cands.size > 1;
     state.log.push(`第 ${k} 段的舊密封圈裂開了，換上新的。`);
   } else {
     state.cands.delete(k);
@@ -152,7 +164,84 @@ export function complete(state) {
   return true;
 }
 
-/** 維修提示：依目前進度，告訴玩家下一步。 */
+/** 量得最準的玩家也要量幾次：四段對半分兩次。 */
+export const PAR = 2;
+
+/** 目前知道的事：只說症狀和讀數，不說下一步。 */
+export function facts(state) {
+  if (state.done || state.pressurized) return '氣壓穩住了。';
+  if (!state.touched) return '艙門關上後氣壓一直掉。';
+  const shut = VALVES.filter((v) => !state.open[v]);
+  const valves = shut.length ? `V${shut.join('、V')} 關著。` : '隔離閥全開。';
+  const read = SEGS.filter((s) => state.readings[s]);
+  const text = ['falling', 'steady']
+    .map((r) => [r, read.filter((s) => state.readings[s] === r)])
+    .filter(([, segs]) => segs.length)
+    .map(([r, segs]) => `第 ${segs.join('、')} 段${READING[r].text}`)
+    .join('，');
+  const now = text ? `現在的讀數：${text}。` : state.measures ? '閥動過了，讀數要重新量；之前量到的在維修紀錄裡。' : '還沒量過各段的壓力。';
+  if (state.fixed) return `找到裂開的舊密封圈，換好了。${valves}`;
+  return `${state.fails ? '加壓測試失敗：四段管路裡有一段在漏。' : ''}${valves}${now}`;
+}
+
+/** 目前卡在哪一步。free：只是操作步驟，看提示不扣評等。 */
+function hintStep(state) {
+  if (state.fixed) return { key: 'open', free: true };
+  if (!state.tests && !state.measures && !state.replaced.length) return { key: 'test', free: true };
+  const c = [...state.cands].sort();
+  if (c.length === 1) return { key: `seal-${c[0]}`, direction: '量到的讀數已經夠推出是哪一段了。回頭看維修紀錄：哪幾段量過是穩定的？' };
+  return {
+    key: `find-${c.join('')}`,
+    direction: VALVES.every((v) => state.open[v])
+      ? '閥全開的時候四段連在一起，量哪一段都一樣。先用隔離閥把管路分開。'
+      : `還有 ${c.length} 段有嫌疑。關哪個閥，量一次就能排除最多段？`,
+  };
+}
+
+/** 提示現在顯示什麼、按鈕寫什麼。level：0 沒看、1 方向、2 答案。 */
+export function hintView(state) {
+  if (state.done || state.pressurized) return null;
+  const step = hintStep(state);
+  const level = state.hint.step === step.key ? state.hint.level : 0;
+  return {
+    level,
+    text: level === 2 ? repairHint(state) : level === 1 ? step.direction : '',
+    button: level === 2 ? '' : step.free ? '接下來要做什麼？' : level === 1 ? '直接告訴我下一步' : '給我一點方向',
+    note: level === 2 ? '' : step.free ? '不影響評等' : '會影響評等',
+  };
+}
+
+/** 玩家要提示：先給方向，再要才給答案。純操作步驟直接說。 */
+export function askHint(state) {
+  const view = hintView(state);
+  if (!view || view.level === 2) return false;
+  const step = hintStep(state);
+  const level = step.free ? 2 : view.level + 1;
+  state.hint = { step: step.key, level };
+  if (!step.free) state[level === 1 ? 'directions' : 'answers']++;
+  return true;
+}
+
+/** 過關評等的明細。penalty 扣分；rows 顯示在過關卡片，ok 為 false 是有扣分的項目。 */
+export function report(state) {
+  const over = Math.max(0, state.measures - PAR);
+  const wasted = state.replaced.filter((k) => k !== state.leak).length;
+  const retests = Math.max(0, state.fails - 1); // 第一次失敗是確認症狀，不扣
+  const hints = [state.directions && `方向 ${state.directions} 次`, state.answers && `答案 ${state.answers} 次`].filter(Boolean).join('、');
+  const rows = [
+    state.measures ? { text: `量測 ${state.measures} 次（目標 ${PAR} 次以內）`, ok: !over } : { text: '完全沒有量測', ok: false },
+    { text: wasted ? `多換了 ${wasted} 個好的密封圈` : '沒有浪費密封圈', ok: !wasted },
+    { text: state.guessed || wasted ? '還沒確定位置就動手換' : '確定位置才動手', ok: !state.guessed && !wasted },
+    { text: hints ? `看了提示：${hints}` : '沒有看提示', ok: !hints },
+  ];
+  if (retests) rows.push({ text: `沒修好又加壓測試 ${retests} 次`, ok: false });
+  return {
+    penalty: over + wasted * 2 + (state.guessed ? 1 : 0) + state.directions * HINT_COST.direction + state.answers * HINT_COST.answer + retests,
+    rows,
+  };
+}
+
+/** 維修提示的「答案」：依目前進度，告訴玩家下一步。 */
 export function repairHint(state) {
   if (state.done || state.pressurized) return '氣壓穩住了。';
   if (!state.tests) return '先到艙門右邊的控制盤按 E 關門加壓，看氣壓會不會掉。';
@@ -182,6 +271,6 @@ export function repairHint(state) {
 
 export function objective(state, { nearMachine }) {
   if (state.done || state.pressurized) return { title: '氣壓穩住了', hint: '氣密艙門恢復正常。' };
-  if (nearMachine || state.touched) return { title: '找出漏氣的那段管路', hint: repairHint(state) };
+  if (nearMachine || state.touched) return { title: '找出漏氣的那段管路', hint: facts(state) };
   return { title: '查看氣壓一直掉的氣密艙門', hint: '委託單：艙門關上後氣壓一直掉。控制盤在艙門右邊。' };
 }

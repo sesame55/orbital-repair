@@ -40,6 +40,10 @@
         <h2 id="repair-title"></h2>
       </div>
       <p class="readout" id="readout" role="status"></p>
+      <div id="hint-box" hidden>
+        <p id="hint-text" role="status"></p>
+        <button id="ask-hint" type="button"><span id="ask-hint-label"></span> <kbd>H</kbd> <small id="ask-hint-note"></small></button>
+      </div>
       <p class="spares">手上：<span id="hand"></span></p>
       <h3>維修紀錄</h3>
       <ol id="log"></ol>
@@ -51,6 +55,12 @@
         <div class="eyebrow" id="done-eyebrow"></div>
         <h2 id="done-title"></h2>
         <p id="done-text"></p>
+        <div id="done-rating" hidden>
+          <div id="done-stars" role="img"></div>
+          <strong id="done-grade"></strong>
+          <ul id="done-rows"></ul>
+          <p id="done-best"></p>
+        </div>
         <div class="done-buttons">
           <button id="again" type="button">再玩一次</button>
           <button id="next" type="button" class="primary">下一關</button>

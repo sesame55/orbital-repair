@@ -7,6 +7,7 @@ import { loadModel } from './models.js';
 import { findPath } from './pathfind.js';
 import { LEVELS } from './levels/index.js';
 import { loadProgress, markDone, hatchUp, trekTo, worldOffset } from './station.js';
+import { RATING_NAME, loadBest, saveBest, starText, starsFor } from './rating.js';
 import { createStationMap } from './stationMap.js';
 import { createStationScene, liftRise } from './stationScene.js';
 import { ROOM_MODEL, setRoomStructure } from './room.js';
@@ -168,6 +169,10 @@ addEventListener('keydown', (e) => {
   }
   if (station.overview.isOpen) {
     if ((k === 'escape' || k === 'm') && !e.repeat) closeOverview();
+    return;
+  }
+  if (k === 'h' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    askHint();
     return;
   }
   if (k === 'm' && !e.repeat && !loading && !transit) {
@@ -451,11 +456,37 @@ function actionPose() {
 // ---------- 關卡切換 ----------
 $('reset').onclick = $('again').onclick = () => reset();
 $('next').onclick = () => travelTo(levelIndex + 1);
+$('ask-hint').onclick = () => {
+  askHint();
+  $('ask-hint').blur(); // 不然之後按空白鍵（互動）會再按到提示
+};
 $('map').onclick = () => (station.overview.isOpen ? closeOverview() : openOverview());
 $('plan-map').onclick = () => {
   closeOverview();
   openStationMap();
 };
+
+/** 玩家要提示（H 或面板上的按鈕）。只有提示分段的關卡有。 */
+function askHint() {
+  if (!ctl?.askHint || loading || transit || ctl.state.done) return;
+  ctl.askHint();
+}
+
+/** 過關卡片上的評等：星等、明細、最佳紀錄。沒有評等的關卡不顯示。 */
+function showRating(id) {
+  const result = ctl.report?.();
+  $('done-rating').hidden = !result;
+  if (!result) return;
+  const before = best[id];
+  const saved = saveBest(store, best, id, result.penalty);
+  best = saved.best;
+  const stars = starsFor(result.penalty);
+  $('done-stars').textContent = starText(stars);
+  $('done-stars').setAttribute('aria-label', `${stars} 顆星，滿分 3 顆`);
+  $('done-grade').textContent = RATING_NAME[stars];
+  $('done-rows').replaceChildren(...result.rows.map((r) => Object.assign(document.createElement('li'), { textContent: r.text, className: r.ok ? 'ok' : 'bad' })));
+  $('done-best').textContent = !before ? '第一次紀錄' : saved.improved ? `新紀錄！之前最好 ${starText(before.stars)}` : `最佳紀錄 ${starText(before.stars)}`;
+}
 
 // ---------- 站點圖與過關進度 ----------
 const store = (() => {
@@ -466,6 +497,7 @@ const store = (() => {
   }
 })();
 let progress = loadProgress(store);
+let best = loadBest(store); // 有評等的關卡：最佳紀錄
 const stationMap = createStationMap(LEVELS, {
   onPick(id) {
     stationMap.close();
@@ -693,7 +725,7 @@ async function travelTo(index) {
 function refreshLevelOptions() {
   for (const [i, opt] of [...$('level').options].entries()) {
     const l = LEVELS[i];
-    opt.textContent = `${progress.includes(l.id) ? '✓ ' : ''}${l.id} ${l.title}`;
+    opt.textContent = `${progress.includes(l.id) ? '✓ ' : ''}${l.id} ${l.title}${best[l.id] ? ` ${starText(best[l.id].stars)}` : ''}`;
   }
 }
 $('level').onchange = (e) => loadLevel(Number(e.target.value));
@@ -725,7 +757,7 @@ async function loadLevel(index, { arrive = null } = {}) {
   $('repair-title').textContent = def.title;
   $('repair-tip').textContent = def.tip;
   // 底部按鍵說明：Q 在各關用的工具不同（1-1 沒有）
-  $('keys').textContent = ['WASD／方向鍵 或 點地板 移動', 'E／左鍵點設備 互動', ...(def.qTool ? [`Q／右鍵 ${def.qTool}`] : []), '拖曳旋轉', '滾輪縮放'].join(' · ');
+  $('keys').textContent = ['WASD／方向鍵 或 點地板 移動', 'E／左鍵點設備 互動', ...(def.qTool ? [`Q／右鍵 ${def.qTool}`] : []), ...(def.hints ? ['H 提示'] : []), '拖曳旋轉', '滾輪縮放'].join(' · ');
   $('done-eyebrow').textContent = def.done.eyebrow;
   $('done-title').textContent = def.done.title;
   $('done-text').textContent = def.done.text;
@@ -943,6 +975,13 @@ function updateUI(acts) {
   document.body.classList.toggle('repairing', ui.panel);
   setText($('readout'), ui.readout);
   setText($('hand'), ui.hand);
+  $('hint-box').hidden = !ui.hint;
+  if (ui.hint) {
+    setText($('hint-text'), ui.hint.text);
+    $('ask-hint').hidden = !ui.hint.button;
+    setText($('ask-hint-label'), ui.hint.button);
+    setText($('ask-hint-note'), ui.hint.note);
+  }
   const log = $('log');
   if (log.children.length !== ui.log.length) {
     log.replaceChildren(...ui.log.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
@@ -999,8 +1038,9 @@ function updateUI(acts) {
     const id = LEVELS[levelIndex].id;
     if (!progress.includes(id)) {
       progress = markDone(store, id);
-      refreshLevelOptions();
     }
+    showRating(id);
+    refreshLevelOptions();
   }
 }
 
