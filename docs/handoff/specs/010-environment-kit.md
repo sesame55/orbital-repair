@@ -1,6 +1,6 @@
 # 010 環境套件（牆面與地面擺設）
 
-- 狀態：已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/010-env-kit-r1.md)）；目前程式沒有載入
 - 檔案：`models-src/env-kit.glb`（原始檔；遊戲用的壓縮版 `assets/models/env-kit.glb` 由 Claude 產生）
 - 對應關卡：所有關卡共用的服務艙（`src/room.js`），1-1、1-2 起用
 

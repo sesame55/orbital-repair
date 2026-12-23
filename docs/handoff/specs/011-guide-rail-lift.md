@@ -1,6 +1,6 @@
 # 011 升降平台與導軌
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/011-guide-rail-lift-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/guide-rail-lift.glb`（原始檔；遊戲用的壓縮版 `assets/models/guide-rail-lift.glb` 由 Claude 產生）
 - 對應關卡：1-3 平台導軌軸承
 

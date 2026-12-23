@@ -1,6 +1,6 @@
 # 016 貨箱與配重塊
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/016-cargo-crates-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/cargo-crates.glb`（原始檔；遊戲用的壓縮版 `assets/models/cargo-crates.glb` 由 Claude 產生）
 - 對應關卡：2-1 貨運升降機；之後貨運層的關卡也會沿用
 

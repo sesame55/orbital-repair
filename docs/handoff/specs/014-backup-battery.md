@@ -1,6 +1,6 @@
 # 014 備援電池
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/014-backup-battery-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/backup-battery.glb`（原始檔；遊戲用的壓縮版 `assets/models/backup-battery.glb` 由 Claude 產生）
 - 對應關卡：1-4 備援電池切換箱；之後需要攜帶式電源的關卡也會沿用
 

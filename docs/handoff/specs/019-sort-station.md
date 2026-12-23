@@ -1,6 +1,6 @@
 # 019 分揀籃、取件台與校準盤
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/019-sort-station-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/sort-station.glb`（原始檔；遊戲用的壓縮版 `assets/models/sort-station.glb` 由 Claude 產生）
 - 對應關卡：2-3 分揀機械臂
 

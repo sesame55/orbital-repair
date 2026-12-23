@@ -1,6 +1,6 @@
 # 017 輸送帶
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/017-conveyor-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/conveyor.glb`（原始檔；遊戲用的壓縮版 `assets/models/conveyor.glb` 由 Claude 產生）
 - 對應關卡：2-2 輸送帶；之後貨運層、自由委託的輸送帶類委託也會沿用
 

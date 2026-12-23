@@ -1,6 +1,6 @@
 # 007 配電櫃
 
-- 狀態：已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/007-power-cabinet-r1.md)）；已接進遊戲（待試玩確認）
 - 檔案：`models-src/power-cabinet.glb`（原始檔；遊戲用的壓縮版 `assets/models/power-cabinet.glb` 由 Claude 產生）
 - 對應關卡：1-2 月台閘門馬達
 

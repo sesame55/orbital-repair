@@ -1,6 +1,6 @@
 # 018 分揀機械臂
 
-- 狀態：v0.1 已接進遊戲（待試玩確認）
+- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/018-sorting-arm-r1.md)）；v0.1 已接進遊戲（待試玩確認）
 - 檔案：`models-src/sorting-arm.glb`（原始檔；遊戲用的壓縮版 `assets/models/sorting-arm.glb` 由 Claude 產生）
 - 對應關卡：2-3 分揀機械臂
 
