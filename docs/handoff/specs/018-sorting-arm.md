@@ -1,6 +1,6 @@
 # 018 分揀機械臂
 
-- 狀態：需修改（配色，見 [第 1 輪回饋](../feedback/018-sorting-arm-r1.md)）；v0.1 已接進遊戲（待試玩確認）
+- 狀態：已接進遊戲（待試玩確認）；配色 v0.2 已修正（[第 1 輪回饋](../feedback/018-sorting-arm-r1.md)）
 - 檔案：`models-src/sorting-arm.glb`（原始檔；遊戲用的壓縮版 `assets/models/sorting-arm.glb` 由 Claude 產生）
 - 對應關卡：2-3 分揀機械臂
 
@@ -73,3 +73,4 @@
 | 日期 | 版本 | 備註 |
 | --- | --- | --- |
 | 2026-12-12 | v0.1 | 37,072 三角面，內嵌 512 × 512 PBR 貼圖，水平伸展外框 2.260 × 1.127 × 1.032 m（X × Y × Z）。重匯驗證關節原點、夾爪開口 0.44 m、三個護蓋與接頭反插。[預覽](../previews/sorting-arm.png) · [接線盒特寫](../previews/sorting-arm-service.png)。 |
+| 2026-12-23 | v0.2 配色 | Claude：直接改 GLB，換成 023 的 `shell-*` 材質並逐零件重新指定，重新壓縮，預覽圖用遊戲的算圖方式重拍（[預覽](../previews/sorting-arm.png)）。網格、UV、節點和前一版完全相同，燈的材質沒動。**Blender 原始檔要同步改**，不然下次重匯會變回去。 |

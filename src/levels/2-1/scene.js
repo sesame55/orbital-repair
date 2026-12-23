@@ -172,7 +172,7 @@ export function createLevel(scene, assets) {
       top.position.set(0, 0.173, 0.25);
       m.add(front, top);
     }
-    if (id === 'W2') m.add(box(0.45, 0.04, 0.51, mat('#efae48'), 0, -0.04, 0.25)); // 重 2 的配重多一道黃條
+    if (id === 'W2') m.add(box(0.45, 0.04, 0.51, mat('#da4d16'), 0, -0.04, 0.25)); // 重 2 的配重多一道橘條，和模型的標示條同色
     m.userData.itemId = id;
     items.add(m);
     objs[id] = m;

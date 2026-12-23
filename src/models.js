@@ -670,7 +670,7 @@ export function cargoCratesPlaceholder() {
     box(0.2, 0.12, 0.01, mat(C.cream), 0, 0, 0.505));
   const weight = named('counterweight',
     box(0.44, 0.34, 0.5, mat('#30363a', { metalness: 0.7, roughness: 0.4 }), 0, 0, 0.25),
-    box(0.45, 0.06, 0.51, mat(C.yellow), 0, 0.08, 0.25),
+    box(0.45, 0.06, 0.51, mat('#da4d16'), 0, 0.08, 0.25),
     box(0.16, 0.06, 0.12, mat(C.graphite), 0, 0.2, 0.25)); // 吊環座
   root.add(crate, weight);
   return root;
